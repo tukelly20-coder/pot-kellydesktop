@@ -18,6 +18,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { writeText } from '@tauri-apps/api/clipboard';
 import PulseLoader from 'react-spinners/PulseLoader';
 import { TbTransformFilled } from 'react-icons/tb';
+import { FaBrain } from 'react-icons/fa';
 import { HiOutlineVolumeUp } from 'react-icons/hi';
 import { semanticColors } from '@nextui-org/theme';
 import toast, { Toaster } from 'react-hot-toast';
@@ -36,6 +37,7 @@ import { sourceLanguageAtom, targetLanguageAtom } from '../LanguageArea';
 import { useConfig, useToastStyle, useVoice } from '../../../../hooks';
 import { sourceTextAtom, detectLanguageAtom } from '../SourceArea';
 import { invoke_plugin } from '../../../../utils/invoke_plugin';
+import { store } from '../../../../utils/store';
 import * as builtinServices from '../../../../services/translate';
 import * as builtinTtsServices from '../../../../services/tts';
 
@@ -69,6 +71,7 @@ export default function TargetArea(props) {
     const [hide, setHide] = useState(true);
 
     const [result, setResult] = useState('');
+    const [thinking, setThinking] = useState('');
     const [error, setError] = useState('');
 
     const sourceText = useAtomValue(sourceTextAtom);
@@ -86,6 +89,40 @@ export default function TargetArea(props) {
     const speak = useVoice();
     const theme = useTheme();
 
+    // thinking mode toggle (only for ollama)
+    const [thinkOverride, setThinkOverride] = useState(null);
+    const isOllama =
+        !whetherPluginService(currentTranslateServiceInstanceKey) &&
+        getServiceName(currentTranslateServiceInstanceKey) === 'ollama';
+    const thinkEnabled =
+        thinkOverride !== null
+            ? thinkOverride
+            : (serviceInstanceConfigMap[currentTranslateServiceInstanceKey] ?? {}).think === true;
+
+    useEffect(() => {
+        setThinkOverride(null);
+    }, [currentTranslateServiceInstanceKey]);
+
+    const getConfigForService = (instanceKey, thinkArg) => {
+        const cfg = serviceInstanceConfigMap[instanceKey] ?? {};
+        if (!whetherPluginService(instanceKey) && getServiceName(instanceKey) === 'ollama') {
+            return { ...cfg, think: thinkArg !== undefined ? thinkArg : thinkEnabled };
+        }
+        return cfg;
+    };
+
+    const toggleThink = () => {
+        const newValue = !thinkEnabled;
+        setThinkOverride(newValue);
+        const key = currentTranslateServiceInstanceKey;
+        const cfg = { ...(serviceInstanceConfigMap[key] ?? {}), think: newValue };
+        store.set(key, cfg);
+        store.save();
+        setError('');
+        setResult('');
+        translate(newValue);
+    };
+
     useEffect(() => {
         if (error) {
             logError(`[${currentTranslateServiceInstanceKey}]happened error: ` + error);
@@ -95,6 +132,7 @@ export default function TargetArea(props) {
     // listen to translation
     useEffect(() => {
         setResult('');
+        setThinking('');
         setError('');
         if (
             sourceText.trim() !== '' &&
@@ -160,9 +198,10 @@ export default function TargetArea(props) {
         };
     }
 
-    const translate = async () => {
+    const translate = async (thinkArg) => {
         let id = nanoid();
         translateID[index] = id;
+        setThinking('');
 
         const translateServiceName = getServiceName(currentTranslateServiceInstanceKey);
 
@@ -249,7 +288,7 @@ export default function TargetArea(props) {
                 }
                 setIsLoading(true);
                 setHide(true);
-                const instanceConfig = serviceInstanceConfigMap[currentTranslateServiceInstanceKey];
+                const instanceConfig = getConfigForService(currentTranslateServiceInstanceKey, thinkArg);
                 const setHideOnce = invokeOnce(setHide);
                 builtinServices[translateServiceName]
                     .translate(sourceText.trim(), LanguageEnum[sourceLanguage], LanguageEnum[newTargetLanguage], {
@@ -259,6 +298,11 @@ export default function TargetArea(props) {
                             if (translateID[index] !== id) return;
                             setResult(v);
                             setHideOnce(false);
+                        },
+                        setThinking: (v) => {
+                            if (translateID[index] !== id) return;
+                            setThinking(v);
+                            if (v) setHideOnce(false);
                         },
                     })
                     .then(
@@ -496,6 +540,33 @@ export default function TargetArea(props) {
                 <div ref={boundRef}>
                     {/* result content */}
                     <CardBody className={`p-[12px] pb-0 ${hide && 'h-0 p-0'}`}>
+                        {/* thinking process (ollama) */}
+                        {thinking !== '' && (
+                            <div className='mb-[8px]'>
+                                <div className='flex items-center gap-[6px] mb-[4px]'>
+                                    <FaBrain className='text-[12px] text-primary' />
+                                    <span className='text-[12px] text-default-500'>
+                                        {t('services.translate.ollama.think')}...
+                                    </span>
+                                    {isLoading && (
+                                        <PulseLoader
+                                            color={
+                                                theme === 'dark'
+                                                    ? semanticColors.dark.default[500]
+                                                    : semanticColors.light.default[500]
+                                            }
+                                            size={6}
+                                            cssOverride={{ display: 'inline-block' }}
+                                        />
+                                    )}
+                                </div>
+                                <div
+                                    className='text-[12px] text-default-500 max-h-[200px] overflow-y-auto whitespace-pre-wrap select-text'
+                                >
+                                    {thinking}
+                                </div>
+                            </div>
+                        )}
                         {typeof result === 'string' ? (
                             <textarea
                                 ref={textAreaRef}
@@ -632,6 +703,24 @@ export default function TargetArea(props) {
                         className={`bg-content1 rounded-none rounded-b-[10px] flex px-[12px] p-[5px] ${hide && 'hidden'}`}
                     >
                         <ButtonGroup>
+                            {/* thinking mode toggle (ollama only) */}
+                            {isOllama && (
+                                <Tooltip
+                                    content={`${t('services.translate.ollama.think')}: ${
+                                        thinkEnabled ? 'On' : 'Off'
+                                    }`}
+                                >
+                                    <Button
+                                        isIconOnly
+                                        variant={thinkEnabled ? 'flat' : 'light'}
+                                        color={thinkEnabled ? 'primary' : 'default'}
+                                        size='sm'
+                                        onPress={toggleThink}
+                                    >
+                                        <FaBrain className='text-[16px]' />
+                                    </Button>
+                                </Tooltip>
+                            )}
                             {/* speak button */}
                             <Tooltip content={t('translate.speak')}>
                                 <Button
@@ -741,8 +830,9 @@ export default function TargetArea(props) {
                                             ) {
                                                 setIsLoading(true);
                                                 setHide(true);
-                                                const instanceConfig =
-                                                    serviceInstanceConfigMap[currentTranslateServiceInstanceKey];
+                                                const instanceConfig = getConfigForService(
+                                                    currentTranslateServiceInstanceKey
+                                                );
                                                 const setHideOnce = invokeOnce(setHide);
                                                 builtinServices[getServiceName(currentTranslateServiceInstanceKey)]
                                                     .translate(
@@ -755,6 +845,10 @@ export default function TargetArea(props) {
                                                             setResult: (v) => {
                                                                 setResult(v);
                                                                 setHideOnce(false);
+                                                            },
+                                                            setThinking: (v) => {
+                                                                setThinking(v);
+                                                                if (v) setHideOnce(false);
                                                             },
                                                         }
                                                     )

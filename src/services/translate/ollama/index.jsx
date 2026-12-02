@@ -2,9 +2,9 @@ import { Language } from './info';
 import { Ollama } from 'ollama/browser';
 
 export async function translate(text, from, to, options = {}) {
-    const { config, setResult, detect } = options;
+    const { config, setResult, setThinking, detect } = options;
 
-    let { stream, promptList, requestPath, model } = config;
+    let { stream, promptList, requestPath, model, think = false } = config;
 
     if (!/https?:\/\/.+/.test(requestPath)) {
         requestPath = `https://${requestPath}`;
@@ -25,22 +25,42 @@ export async function translate(text, from, to, options = {}) {
         };
     });
 
-    const response = await ollama.chat({ model, messages: promptList, stream: stream });
+    const response = await ollama.chat({ model, messages: promptList, stream: stream, think });
 
     if (stream) {
         let target = '';
+        let thinking = '';
         for await (const part of response) {
-            target += part.message.content;
-            if (setResult) {
-                setResult(target + '_');
-            } else {
-                ollama.abort();
-                return '[STREAM]';
+            if (part.message.thinking) {
+                thinking += part.message.thinking;
+                if (setThinking) {
+                    setThinking(thinking);
+                } else if (setResult) {
+                    setResult(thinking);
+                } else {
+                    ollama.abort();
+                    return '[STREAM]';
+                }
             }
+            if (part.message.content) {
+                target += part.message.content;
+                if (setResult) {
+                    setResult(target + '_');
+                } else {
+                    ollama.abort();
+                    return '[STREAM]';
+                }
+            }
+        }
+        if (setThinking) {
+            setThinking('');
         }
         setResult(target.trim());
         return target.trim();
     } else {
+        if (setThinking && response.message.thinking) {
+            setThinking(response.message.thinking);
+        }
         return response.message.content;
     }
 }

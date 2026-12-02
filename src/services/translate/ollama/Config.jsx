@@ -22,6 +22,7 @@ export function Config(props) {
             stream: true,
             model: 'gemma:2b',
             requestPath: 'http://localhost:11434',
+            think: false,
             promptList: [
                 {
                     role: 'system',
@@ -165,6 +166,22 @@ export function Config(props) {
                         }}
                     >
                         {t('services.translate.ollama.stream')}
+                    </Switch>
+                </div>
+                <div className='config-item'>
+                    <Switch
+                        isSelected={serviceConfig['think']}
+                        onValueChange={(value) => {
+                            setServiceConfig({
+                                ...serviceConfig,
+                                think: value,
+                            });
+                        }}
+                        classNames={{
+                            base: 'flex flex-row-reverse justify-between w-full max-w-full',
+                        }}
+                    >
+                        {t('services.translate.ollama.think')}
                     </Switch>
                 </div>
                 <div className='config-item'>

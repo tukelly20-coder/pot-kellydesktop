@@ -87,12 +87,6 @@ export async function translate(text, from, to) {
         dict['result'] = wordTranslateResult;
         return dict;
     }, {});
-    for (let i of resultMap.result.pronunciations) {
-        const res = await fetch(i.voice, { responseType: 3 });
-        if (res.ok) {
-            i.voice = res.data;
-        }
-    }
     return resultMap.result;
 }
 

@@ -35,10 +35,10 @@ export async function translate(text, from, to, options = {}) {
     if (res.ok) {
         let result = res.data;
         // 词典模式
-        if (result[1]) {
+        if (result && result[1]) {
             let target = { pronunciations: [], explanations: [], associations: [], sentence: [] };
             // 发音
-            if (result[0][1][3]) {
+            if (result[0] && result[0][1] && result[0][1][3]) {
                 target.pronunciations.push({ symbol: result[0][1][3], voice: '' });
             }
             // 释义
@@ -60,9 +60,11 @@ export async function translate(text, from, to, options = {}) {
         } else {
             // 翻译模式
             let target = '';
-            for (let r of result[0]) {
-                if (r[0]) {
-                    target = target + r[0];
+            if (result && result[0]) {
+                for (let r of result[0]) {
+                    if (r[0]) {
+                        target = target + r[0];
+                    }
                 }
             }
             return target.trim();

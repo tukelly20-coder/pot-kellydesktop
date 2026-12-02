@@ -254,6 +254,7 @@
                     "install_ollama_link": "Download Ollama",
                     "request_path": "Request Path",
                     "stream": "Stream Mode",
+                    "think": "Thinking Mode",
                     "model": "Model",
                     "install_model": "Install",
                     "ready": "Ready",
@@ -357,6 +358,9 @@
                 "caiyun": {
                     "title": "Caiyun",
                     "token": "Token"
+                },
+                "dunno_ai": {
+                    "title": "Dunno Dictionary"
                 }
             },
             "recognize": {

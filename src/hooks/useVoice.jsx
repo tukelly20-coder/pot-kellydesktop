@@ -1,26 +1,23 @@
-import { useCallback } from 'react';
-let audioContext = new (window.AudioContext || window.webkitAudioContext)();
-let source = null;
+import { useCallback, useRef } from 'react';
 
 export const useVoice = () => {
+    const audioRef = useRef(null);
+
     const playOrStop = useCallback((data) => {
-        if (source) {
-            // 如果正在播放，停止播放
-            source.stop();
-            source.disconnect();
-            source = null;
+        if (audioRef.current && !audioRef.current.paused) {
+            audioRef.current.pause();
+            audioRef.current.currentTime = 0;
+            audioRef.current = null;
         } else {
-            // 如果没在播放，开始播放
-            audioContext.decodeAudioData(new Uint8Array(data).buffer, (buffer) => {
-                source = audioContext.createBufferSource();
-                source.buffer = buffer;
-                source.connect(audioContext.destination);
-                source.start();
-                source.onended = () => {
-                    source.disconnect();
-                    source = null;
-                };
-            });
+            const audio = new Audio();
+            if (data instanceof ArrayBuffer || data instanceof Uint8Array) {
+                const blob = new Blob([data], { type: 'audio/mpeg' });
+                audio.src = URL.createObjectURL(blob);
+            } else if (typeof data === 'string') {
+                audio.src = data;
+            }
+            audio.play().catch(console.error);
+            audioRef.current = audio;
         }
     });
 
