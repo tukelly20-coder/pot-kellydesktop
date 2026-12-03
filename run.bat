@@ -11,4 +11,19 @@ cd /d "C:\Users\Kelly\Desktop\pot-kellydesktop"
 REM Kill old Pot process if running
 taskkill /F /IM pot.exe >nul 2>&1
 
+REM --- Check Python + pypinyin (needed for the Chinese pinyin feature) ---
+python --version >nul 2>&1
+if errorlevel 1 (
+    echo [WARN] Python not found. Pinyin feature disabled.
+    echo        Install Python 3, add it to PATH, then run: pip install pypinyin
+) else (
+    python -c "import pypinyin" >nul 2>&1
+    if errorlevel 1 (
+        echo [INFO] pypinyin missing, installing...
+        python -m pip install pypinyin
+    ) else (
+        echo [INFO] pypinyin OK
+    )
+)
+
 pnpm tauri dev
