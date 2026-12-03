@@ -11,7 +11,7 @@ export enum ServiceSourceType {
 }
 
 export function getServiceSouceType(serviceInstanceKey: string): ServiceSourceType {
-    if (serviceInstanceKey.startsWith('plugin')) {
+    if (serviceInstanceKey && serviceInstanceKey.startsWith('plugin')) {
         return ServiceSourceType.PLUGIN;
     } else {
         return ServiceSourceType.BUILDIN;
@@ -31,7 +31,7 @@ export function createServiceInstanceKey(serviceName: string): string {
 
 // if the serviceInstanceKey is from a plugin, serviceName is it's pluginId
 export function getServiceName(serviceInstanceKey: string): string {
-    return serviceInstanceKey.split('@')[0];
+    return (serviceInstanceKey || '').split('@')[0];
 }
 
 export function getDisplayInstanceName(instanceName: string, serviceNameSupplier: () => string): string {
