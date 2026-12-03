@@ -19,6 +19,10 @@ async function addPinyin(text, setResult) {
         }
         return result;
     } catch {
+        // Ensure the final text still renders even when pinyin is unavailable.
+        if (setResult) {
+            setResult(text);
+        }
         return text;
     }
 }
@@ -111,11 +115,11 @@ export async function translate(text, from, to, options = {}) {
             if (part.message.content) {
                 target += part.message.content;
                 if (setResult) {
+                    // Always render the raw text immediately for a smooth stream.
+                    // Pinyin (when available) is overlaid asynchronously afterwards.
+                    setResult(target + '_');
                     if (CJK_RE.test(target)) {
-                        // Render pinyin live as soon as Chinese appears.
                         schedulePinyin();
-                    } else {
-                        setResult(target + '_');
                     }
                 } else {
                     ollama.abort();
