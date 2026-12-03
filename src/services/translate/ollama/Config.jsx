@@ -23,6 +23,7 @@ export function Config(props) {
             model: 'gemma:2b',
             requestPath: 'http://localhost:11434',
             think: false,
+            temperature: 0.8,
             promptList: [
                 {
                     role: 'system',
@@ -169,20 +170,45 @@ export function Config(props) {
                     </Switch>
                 </div>
                 <div className='config-item'>
-                    <Switch
-                        isSelected={serviceConfig['think']}
-                        onValueChange={(value) => {
-                            setServiceConfig({
-                                ...serviceConfig,
-                                think: value,
-                            });
-                        }}
-                        classNames={{
-                            base: 'flex flex-row-reverse justify-between w-full max-w-full',
-                        }}
-                    >
-                        {t('services.translate.ollama.think')}
-                    </Switch>
+                    <div className='flex items-center gap-3 w-full'>
+                        <div className='flex-1'>
+                            <Switch
+                                isSelected={serviceConfig['think']}
+                                onValueChange={(value) => {
+                                    setServiceConfig({
+                                        ...serviceConfig,
+                                        think: value,
+                                    });
+                                }}
+                                classNames={{
+                                    base: 'flex flex-row-reverse justify-between w-full max-w-full',
+                                }}
+                            >
+                                {t('services.translate.ollama.think')}
+                            </Switch>
+                        </div>
+                        <Input
+                            type='number'
+                            min={0}
+                            max={2}
+                            step={0.1}
+                            label='Temperature'
+                            labelPlacement='outside-left'
+                            value={serviceConfig['temperature']}
+                            variant='bordered'
+                            classNames={{
+                                base: 'justify-between max-w-[45%]',
+                                label: 'text-[length:--nextui-font-size-medium]',
+                                input: 'w-20',
+                            }}
+                            onValueChange={(value) => {
+                                setServiceConfig({
+                                    ...serviceConfig,
+                                    temperature: value,
+                                });
+                            }}
+                        />
+                    </div>
                 </div>
                 <div className='config-item'>
                     <Input
