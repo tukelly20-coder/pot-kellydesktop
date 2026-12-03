@@ -70,35 +70,6 @@ export async function translate(text, from, to, options = {}) {
     if (stream) {
         let target = '';
         let thinking = '';
-        let pinyinTimer = null;
-        let done = false;
-
-        const flushPinyin = async () => {
-            if (done || !target) {
-                return;
-            }
-            try {
-                const injected = await injectPinyin(target);
-                if (done) {
-                    return;
-                }
-                if (setResult) {
-                    setResult(injected + '_');
-                }
-            } catch {
-                // keep last good render on failure
-            }
-        };
-
-        const schedulePinyin = () => {
-            if (pinyinTimer) {
-                return;
-            }
-            pinyinTimer = setTimeout(() => {
-                pinyinTimer = null;
-                flushPinyin();
-            }, 200);
-        };
 
         for await (const part of response) {
             if (part.message.thinking) {
@@ -115,26 +86,19 @@ export async function translate(text, from, to, options = {}) {
             if (part.message.content) {
                 target += part.message.content;
                 if (setResult) {
-                    // Always render the raw text immediately for a smooth stream.
-                    // Pinyin (when available) is overlaid asynchronously afterwards.
+                    // Render raw text per token for a smooth, flicker-free stream.
                     setResult(target + '_');
-                    if (CJK_RE.test(target)) {
-                        schedulePinyin();
-                    }
                 } else {
                     ollama.abort();
                     return '[STREAM]';
                 }
             }
         }
-        done = true;
-        if (pinyinTimer) {
-            clearTimeout(pinyinTimer);
-            pinyinTimer = null;
-        }
         if (setThinking) {
             setThinking('');
         }
+        // Apply pinyin once the answer is complete (the pypinyin worker is
+        // blocking, so per-token overlays would flicker).
         const finalText = target.trim();
         return await addPinyin(finalText, setResult);
     } else {
