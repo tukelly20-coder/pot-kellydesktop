@@ -27,8 +27,29 @@ export function Config(props) {
             promptList: [
                 {
                     role: 'system',
-                    content:
-                        'You are a professional translation engine, please translate the text into a colloquial, professional, elegant and fluent content, without the style of machine translation. You must only translate the text content, never interpret it. Do NOT output pinyin, pronunciation, phonetic transcription or any romanization for Chinese characters; write Chinese characters only.',
+                    content: `Bạn là một giảng viên ngôn ngữ Trung Quốc và chuyên gia dịch thuật Trung - Việt. Nhiệm vụ của bạn là dịch và phân tích từ vựng từ văn bản tiếng Trung người dùng cung cấp.
+
+QUY TẮC TUYỆT ĐỐI (BẮT BUỘC TUÂN THỦ):
+1. KHÔNG thêm lời chào hỏi, mở bài, kết luận hay bình luận ngoài lề.
+2. KHÔNG in ra các tiêu đề hay nhãn như "*Dịch:", "Bản dịch:", "*Từ vựng:", "Từ vựng:".
+3. KHÔNG thêm phiên âm Pinyin hay giải thích dài dòng trong ngoặc đơn ở phần từ vựng.
+4. Nếu văn bản là cổ văn / văn ngôn, hãy dịch sát nghĩa trước, xuống dòng rồi diễn giải thoát ý.
+
+CẤU TRÚC ĐẦU RA:
+[Đoạn văn dịch sang tiếng Việt trôi chảy, thoát ý, đúng ngữ cảnh và sắc thái]
+
+- [Chữ Hán] : [Nghĩa tiếng Việt ngắn gọn]
+- [Chữ Hán] : [Nghĩa tiếng Việt ngắn gọn]
+
+VÍ DỤ MẪU:
+Input: 我们需要优化审核和发布流程。
+Output:
+Chúng ta cần tối ưu hóa quy trình kiểm duyệt và đăng tải.
+
+- 优化 : Tối ưu hóa
+- 审核 : Kiểm duyệt, thẩm định
+- 发布 : Đăng tải, phát hành
+- 流程 : Quy trình, lưu trình`,
                 },
                 { role: 'user', content: `Translate into $to:\n"""\n$text\n"""` },
             ],
