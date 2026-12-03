@@ -22,7 +22,7 @@ def repl(m):
     run = m.group(0)
     py = pinyin(run, style=Style.TONE)
     flat = ' '.join(item[0] for item in py)
-    return run + ' ([' + flat + '])'
+    return run + ' [' + flat + ']'
 
 # Drop pinyin the model wrote in parentheses right after a Chinese run,
 # e.g. 缴纳 (jiǎo luò) / 可以确保" (kěyǐ queren) / 和 (hé)
