@@ -2,13 +2,15 @@ use crate::error::Error;
 #[cfg(target_os = "windows")]
 use std::os::windows::process::CommandExt;
 use std::io::{BufRead, BufReader, Write};
-use std::process::{ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::Mutex;
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
-// Long-lived Python worker: reads one JSON-encoded string per line from stdin,
-// writes one JSON-encoded result per line to stdout. Keeping the process warm
-// avoids the ~300ms pypinyin import cost on every call, so the frontend can
-// render pinyin in real time while the model is still streaming.
+// One-shot pypinyin worker: a fresh Python process is spawned per call, fed a
+// single JSON-encoded line on stdin and read back a single JSON-encoded line on
+// stdout. A hard timeout kills the process if it ever hangs, so a broken worker
+// can never block the caller (and the Ollama stream) forever.
 const PY_SCRIPT: &str = r#"
 import sys, json, re
 try:
@@ -50,66 +52,55 @@ for line in sys.stdin:
     sys.stdout.flush()
 "#;
 
-struct Worker {
-    stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
-}
+fn run_pypinyin(text: &str) -> Result<String, Error> {
+    #[cfg(target_os = "windows")]
+    let mut cmd = Command::new("python");
+    #[cfg(target_os = "windows")]
+    let cmd = cmd.creation_flags(0x08000000);
+    #[cfg(not(target_os = "windows"))]
+    let mut cmd = Command::new("python");
 
-impl Worker {
-    fn spawn() -> Result<Self, Error> {
-        #[cfg(target_os = "windows")]
-        let mut cmd = Command::new("python");
-        #[cfg(target_os = "windows")]
-        let cmd = cmd.creation_flags(0x08000000);
-        #[cfg(not(target_os = "windows"))]
-        let mut cmd = Command::new("python");
+    let mut child = cmd
+        .arg("-u")
+        .arg("-c")
+        .arg(PY_SCRIPT)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
 
-        let mut child = cmd
-            .arg("-u")
-            .arg("-c")
-            .arg(PY_SCRIPT)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()?;
-
-        let stdin = child.stdin.take().unwrap();
-        let stdout = BufReader::new(child.stdout.take().unwrap());
-
-        Ok(Self { stdin, stdout })
+    let line = serde_json::to_string(text)?;
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(line.as_bytes())?;
+        stdin.write_all(b"\n")?;
+        stdin.flush()?;
     }
-}
 
-static WORKER: Mutex<Option<Worker>> = Mutex::new(None);
+    let mut resp = String::new();
+    if let Some(stdout) = child.stdout.take() {
+        let n = BufReader::new(stdout).read_line(&mut resp)?;
+        if n == 0 {
+            let _ = child.kill();
+            return Err(Error::Error("pypinyin worker closed the stream".into()));
+        }
+    }
+
+    let _ = child.kill();
+
+    Ok(serde_json::from_str(resp.trim())?)
+}
 
 #[tauri::command]
 pub fn gen_pinyin(text: String) -> Result<String, Error> {
-    let mut guard = WORKER.lock().unwrap();
+    let (tx, rx) = mpsc::channel();
+    thread::spawn(move || {
+        let result = run_pypinyin(&text).map_err(|e| e.to_string());
+        let _ = tx.send(result);
+    });
 
-    let result = (|| -> Result<String, Error> {
-        if guard.is_none() {
-            *guard = Some(Worker::spawn()?);
-        }
-        let worker = guard.as_mut().unwrap();
-
-        let line = serde_json::to_string(&text)?;
-        worker.stdin.write_all(line.as_bytes())?;
-        worker.stdin.write_all(b"\n")?;
-        worker.stdin.flush()?;
-
-        let mut resp = String::new();
-        let n = worker.stdout.read_line(&mut resp)?;
-        if n == 0 {
-            return Err(Error::Error("pypinyin worker closed the stream".into()));
-        }
-
-        Ok(serde_json::from_str(resp.trim())?)
-    })();
-
-    // Respawn on any failure so a broken worker never blocks future calls.
-    if result.is_err() {
-        *guard = None;
+    match rx.recv_timeout(Duration::from_secs(5)) {
+        Ok(Ok(text)) => Ok(text),
+        Ok(Err(e)) => Err(Error::Error(e.into())),
+        Err(_) => Err(Error::Error("pypinyin timeout".into())),
     }
-
-    result
 }
