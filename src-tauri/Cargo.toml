@@ -1,8 +1,8 @@
 [package]
 name = "pot"
-version = "0.0.0"
+version = "3.0.7"
 description = "Pot App"
-authors = ["pot-app"]
+authors = ["custom by Kelly"]
 license = "GPL-3.0-only"
 repository = "https://github.com/pot-app/pot-desktop"
 edition = "2021"

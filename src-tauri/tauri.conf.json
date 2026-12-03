@@ -65,7 +65,7 @@
         "bundle": {
             "active": true,
             "category": "Utility",
-            "copyright": "GPLv3",
+            "copyright": "custom by Kelly",
             "targets": "all",
             "identifier": "com.pot-app.desktop",
             "longDescription": "A cross-platform text translation and ocr software",
