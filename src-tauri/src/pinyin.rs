@@ -24,7 +24,19 @@ def repl(m):
     flat = ' '.join(item[0] for item in py)
     return run + ' ([' + flat + '])'
 
-pat = re.compile(r'[\u4e00-\u9fff]+(?![\u4e00-\u9fff])(?!\s*[（(])')
+# Drop pinyin the model wrote in parentheses right after a Chinese run,
+# e.g. 缴纳 (jiǎo luò) / 可以确保" (kěyǐ queren) / 和 (hé)
+strip_pat = re.compile(
+    r'([\u4e00-\u9fff]+)["\'\u201d\u2019]?\s*'
+    r'\(([a-z\u00e0-\u024f\u0300-\u036f\u1e00-\u1eff\s\'\-]+)\)'
+)
+# Inject pypinyin into Chinese runs not already followed by a bracket.
+inject_pat = re.compile(r'[\u4e00-\u9fff]+(?![\u4e00-\u9fff])(?!\s*[（(])')
+
+def process(text):
+    text = strip_pat.sub(r'\1', text)
+    text = inject_pat.sub(repl, text)
+    return text
 
 for line in sys.stdin:
     line = line.rstrip('\n')
@@ -34,8 +46,7 @@ for line in sys.stdin:
         text = json.loads(line)
     except Exception:
         continue
-    result = pat.sub(repl, text)
-    sys.stdout.write(json.dumps(result, ensure_ascii=False) + '\n')
+    sys.stdout.write(json.dumps(process(text), ensure_ascii=False) + '\n')
     sys.stdout.flush()
 "#;
 
