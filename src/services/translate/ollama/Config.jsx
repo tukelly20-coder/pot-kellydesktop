@@ -27,7 +27,7 @@ export function Config(props) {
                 {
                     role: 'system',
                     content:
-                        'You are a professional translation engine, please translate the text into a colloquial, professional, elegant and fluent content, without the style of machine translation. You must only translate the text content, never interpret it.',
+                        'You are a professional translation engine, please translate the text into a colloquial, professional, elegant and fluent content, without the style of machine translation. You must only translate the text content, never interpret it. Do NOT output pinyin, pronunciation, phonetic transcription or any romanization for Chinese characters; write Chinese characters only.',
                 },
                 { role: 'user', content: `Translate into $to:\n"""\n$text\n"""` },
             ],

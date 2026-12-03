@@ -1,5 +1,23 @@
 import { Language } from './info';
 import { Ollama } from 'ollama/browser';
+import { invoke } from '@tauri-apps/api/tauri';
+
+const CJK_RE = /[\u4e00-\u9fff]/;
+
+async function addPinyin(text, setResult) {
+    if (!text || !CJK_RE.test(text)) {
+        return text;
+    }
+    try {
+        const result = await invoke('gen_pinyin', { text });
+        if (setResult) {
+            setResult(result);
+        }
+        return result;
+    } catch {
+        return text;
+    }
+}
 
 export async function translate(text, from, to, options = {}) {
     const { config, setResult, setThinking, detect } = options;
@@ -55,13 +73,13 @@ export async function translate(text, from, to, options = {}) {
         if (setThinking) {
             setThinking('');
         }
-        setResult(target.trim());
-        return target.trim();
+        const finalText = target.trim();
+        return await addPinyin(finalText, setResult);
     } else {
         if (setThinking && response.message.thinking) {
             setThinking(response.message.thinking);
         }
-        return response.message.content;
+        return await addPinyin(response.message.content, setResult);
     }
 }
 

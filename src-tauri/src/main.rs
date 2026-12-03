@@ -8,6 +8,7 @@ mod config;
 mod error;
 mod hotkey;
 mod lang_detect;
+mod pinyin;
 mod screenshot;
 mod server;
 mod system_ocr;
@@ -140,7 +141,8 @@ fn main() {
             local,
             install_plugin,
             font_list,
-            aliyun
+            aliyun,
+            pinyin::gen_pinyin
         ])
         .on_system_tray_event(tray_event_handler)
         .build(tauri::generate_context!())

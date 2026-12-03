@@ -13,6 +13,11 @@ export default defineConfig(async () => ({
     server: {
         port: 1420,
         strictPort: true,
+        // Ignore Rust build output to avoid EBUSY watcher crashes while
+        // `cargo` writes/locks pot.exe during `tauri dev`.
+        watch: {
+            ignored: ['**/src-tauri/target/**', '**/target/**'],
+        },
     },
     // to make use of `TAURI_DEBUG` and other env variables
     // https://tauri.studio/v1/api/config#buildconfig.beforedevcommand
