@@ -24,6 +24,10 @@ export function Config(props) {
             requestPath: 'http://localhost:11434',
             think: false,
             temperature: 0.8,
+            repeat_penalty: 1.1,
+            num_predict: 512,
+            top_p: 0.9,
+            stop: '',
             promptList: [
                 {
                     role: 'system',
@@ -229,6 +233,102 @@ Chúng ta cần tối ưu hóa quy trình kiểm duyệt và đăng tải.
                                 });
                             }}
                         />
+                    </div>
+                </div>
+                <div className='config-item'>
+                    <div className='flex items-center gap-3 w-full'>
+                        <div className='flex-1'>
+                            <Input
+                                type='number'
+                                min={0}
+                                max={2}
+                                step={0.1}
+                                label='Repeat Penalty'
+                                labelPlacement='outside-left'
+                                value={serviceConfig['repeat_penalty']}
+                                variant='bordered'
+                                classNames={{
+                                    base: 'justify-between max-w-[45%]',
+                                    label: 'text-[length:--nextui-font-size-medium]',
+                                    input: 'w-20',
+                                }}
+                                onValueChange={(value) => {
+                                    setServiceConfig({
+                                        ...serviceConfig,
+                                        repeat_penalty: value,
+                                    });
+                                }}
+                            />
+                        </div>
+                        <div className='flex-1'>
+                            <Input
+                                type='number'
+                                min={0}
+                                max={4096}
+                                step={1}
+                                label='Max Tokens (num_predict)'
+                                labelPlacement='outside-left'
+                                value={serviceConfig['num_predict']}
+                                variant='bordered'
+                                classNames={{
+                                    base: 'justify-between max-w-[45%]',
+                                    label: 'text-[length:--nextui-font-size-medium]',
+                                    input: 'w-20',
+                                }}
+                                onValueChange={(value) => {
+                                    setServiceConfig({
+                                        ...serviceConfig,
+                                        num_predict: value,
+                                    });
+                                }}
+                            />
+                        </div>
+                    </div>
+                </div>
+                <div className='config-item'>
+                    <div className='flex items-center gap-3 w-full'>
+                        <div className='flex-1'>
+                            <Input
+                                type='number'
+                                min={0}
+                                max={1}
+                                step={0.05}
+                                label='Top P'
+                                labelPlacement='outside-left'
+                                value={serviceConfig['top_p']}
+                                variant='bordered'
+                                classNames={{
+                                    base: 'justify-between max-w-[45%]',
+                                    label: 'text-[length:--nextui-font-size-medium]',
+                                    input: 'w-20',
+                                }}
+                                onValueChange={(value) => {
+                                    setServiceConfig({
+                                        ...serviceConfig,
+                                        top_p: value,
+                                    });
+                                }}
+                            />
+                        </div>
+                        <div className='flex-1'>
+                            <Input
+                                label='Stop sequences (comma separated)'
+                                labelPlacement='outside-left'
+                                value={serviceConfig['stop']}
+                                variant='bordered'
+                                placeholder='e.g. \u0001, User, Human'
+                                classNames={{
+                                    base: 'justify-between max-w-[45%]',
+                                    label: 'text-[length:--nextui-font-size-medium]',
+                                }}
+                                onValueChange={(value) => {
+                                    setServiceConfig({
+                                        ...serviceConfig,
+                                        stop: value,
+                                    });
+                                }}
+                            />
+                        </div>
                     </div>
                 </div>
                 <div className='config-item'>
