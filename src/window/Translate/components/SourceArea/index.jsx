@@ -26,6 +26,8 @@ import { debug } from 'tauri-plugin-log-api';
 export const sourceTextAtom = atom('');
 export const detectLanguageAtom = atom('');
 
+const CJK_RE = /[\u4e00-\u9fff]/;
+
 let unlisten = null;
 let timer = null;
 
@@ -44,6 +46,7 @@ export default function SourceArea(props) {
     const [hideSource] = useConfig('hide_source', false);
     const [ttsPluginInfo, setTtsPluginInfo] = useState();
     const [windowType, setWindowType] = useState('[SELECTION_TRANSLATE]');
+    const [sourcePinyin, setSourcePinyin] = useState('');
     const toastStyle = useToastStyle();
     const { t } = useTranslation();
     const textAreaRef = useRef();
@@ -254,6 +257,32 @@ export default function SourceArea(props) {
         textAreaRef.current.style.height = textAreaRef.current.scrollHeight + 'px';
     }, [sourceText]);
 
+    useEffect(() => {
+        const trimmed = (sourceText || '').trim();
+        if (!trimmed || !CJK_RE.test(trimmed)) {
+            setSourcePinyin('');
+            return;
+        }
+        let cancelled = false;
+        const pinyinTimer = setTimeout(() => {
+            invoke('gen_pinyin', { text: trimmed })
+                .then((res) => {
+                    if (!cancelled) {
+                        setSourcePinyin(typeof res === 'string' ? res.trim() : '');
+                    }
+                })
+                .catch(() => {
+                    if (!cancelled) {
+                        setSourcePinyin('');
+                    }
+                });
+        }, 120);
+        return () => {
+            cancelled = true;
+            clearTimeout(pinyinTimer);
+        };
+    }, [sourceText]);
+
     const detect_language = async (text) => {
         setDetectLanguage(await detect(text));
     };
@@ -382,6 +411,13 @@ export default function SourceArea(props) {
                             changeSourceText(v);
                         }}
                     />
+                    {sourcePinyin !== '' && (
+                        <div
+                            className={`text-[${appFontSize - 2}px] text-default-500 select-text whitespace-pre-wrap break-words mt-[6px] pt-[6px] border-t border-default-200`}
+                        >
+                            {sourcePinyin}
+                        </div>
+                    )}
                 </CardBody>
 
                 <CardFooter className='bg-content1 rounded-none rounded-b-[10px] flex justify-between px-[12px] p-[5px]'>
