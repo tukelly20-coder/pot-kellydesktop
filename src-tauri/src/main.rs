@@ -44,6 +44,15 @@ pub static APP: OnceCell<tauri::AppHandle> = OnceCell::new();
 pub struct StringWrapper(pub Mutex<String>);
 
 fn main() {
+    // Prevent multiple instances from running at the same time (avoids duplicate
+    // tray icons, "Server start failed", and "Failed to register global shortcut").
+    let _single_instance_lock = match std::net::TcpListener::bind("127.0.0.1:60829") {
+        Ok(listener) => listener,
+        Err(_) => {
+            return;
+        }
+    };
+
     tauri::Builder::default()
         .plugin(
             tauri_plugin_log::Builder::default()
