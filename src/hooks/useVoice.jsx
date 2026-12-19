@@ -14,11 +14,19 @@ export const useVoice = () => {
             URL.revokeObjectURL(objectUrlRef.current);
             objectUrlRef.current = null;
         }
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+        }
     }, []);
 
     const playOrStop = useCallback(
-        (data) => {
-            if (audioRef.current && !audioRef.current.paused) {
+        (data, forcePlay = false) => {
+            const isSpeaking =
+                typeof window !== 'undefined' &&
+                'speechSynthesis' in window &&
+                window.speechSynthesis.speaking;
+
+            if (!forcePlay && ((audioRef.current && !audioRef.current.paused) || isSpeaking)) {
                 stopCurrent();
                 return;
             }
@@ -26,6 +34,29 @@ export const useVoice = () => {
 
             if (!data) {
                 console.error('TTS audio data is empty');
+                return;
+            }
+
+            if (typeof data === 'object' && data.type === 'speechSynthesis') {
+                if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                    const utter = new SpeechSynthesisUtterance(data.text);
+                    if (data.rate) utter.rate = data.rate;
+                    if (data.pitch) utter.pitch = data.pitch;
+                    const voices = window.speechSynthesis.getVoices();
+                    const chosenVoice = data.voiceName ? voices.find((v) => v.name === data.voiceName) : null;
+                    if (chosenVoice) {
+                        utter.voice = chosenVoice;
+                        utter.lang = chosenVoice.lang;
+                    } else if (data.lang && data.lang !== 'auto') {
+                        utter.lang = data.lang;
+                        const exact = voices.find((v) => v.lang.toLowerCase() === data.lang.toLowerCase());
+                        const prefix = voices.find((v) =>
+                            v.lang.toLowerCase().startsWith(data.lang.split('-')[0].toLowerCase())
+                        );
+                        if (exact || prefix) utter.voice = exact || prefix;
+                    }
+                    window.speechSynthesis.speak(utter);
+                }
                 return;
             }
 

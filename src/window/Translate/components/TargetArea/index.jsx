@@ -396,13 +396,18 @@ export default function TargetArea(props) {
             });
             speak(data);
         } else {
-            if (!(targetLanguage in builtinTtsServices[getServiceName(instanceKey)].Language)) {
+            const serviceName = instanceKey ? getServiceName(instanceKey) : 'lingva_tts';
+            const ttsService = builtinTtsServices[serviceName] ?? builtinTtsServices['lingva_tts'];
+            if (!ttsService) {
+                throw new Error('TTS service not found: ' + (instanceKey ?? 'none'));
+            }
+            if (!(targetLanguage in ttsService.Language)) {
                 throw new Error('Language not supported');
             }
             const instanceConfig = serviceInstanceConfigMap[instanceKey];
-            let data = await builtinTtsServices[getServiceName(instanceKey)].tts(
+            let data = await ttsService.tts(
                 result,
-                builtinTtsServices[getServiceName(instanceKey)].Language[targetLanguage],
+                ttsService.Language[targetLanguage],
                 {
                     config: instanceConfig,
                 }

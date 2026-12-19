@@ -98,6 +98,7 @@
                 "target_language": "目标语言",
                 "second_language": "第二目标语言",
                 "auto_copy": "自动复制",
+                "auto_speak": "自动朗读",
                 "source": "原文",
                 "target": "译文",
                 "source_target": "原文+译文",
@@ -440,6 +441,24 @@
                 "lingva_tts": {
                     "title": "Lingva",
                     "request_path": "请求地址"
+                },
+                "google_tts": {
+                    "title": "谷歌语音 (Google TTS)",
+                    "custom_url": "自定义地址"
+                },
+                "youdao_tts": {
+                    "title": "有道词典语音",
+                    "accent": "英语口音",
+                    "us": "美音 (US)",
+                    "uk": "英音 (UK)"
+                },
+                "system_tts": {
+                    "title": "系统 / Edge 语音",
+                    "voice": "选择语音",
+                    "auto_voice": "自动匹配语言",
+                    "rate": "语速",
+                    "pitch": "音调",
+                    "preview": "试听"
                 }
             },
             "collection": {
@@ -459,6 +478,8 @@
             "add_collection_success": "添加成功",
             "recognizing": "识别中…",
             "speak": "朗读",
+            "auto_speak_on": "自动朗读：开",
+            "auto_speak_off": "自动朗读：关",
             "copy": "复制",
             "retry": "重试",
             "delete_newline": "删除换行",

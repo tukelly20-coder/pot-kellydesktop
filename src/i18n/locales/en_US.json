@@ -98,6 +98,7 @@
                 "target_language": "Target Language",
                 "second_language": "Secondary Target Language",
                 "auto_copy": "Auto Copy",
+                "auto_speak": "Auto Speak",
                 "source": "Source",
                 "target": "Target",
                 "source_target": "Source+Target",
@@ -440,6 +441,24 @@
                 "lingva_tts": {
                     "title": "Lingva",
                     "request_path": "Request Path"
+                },
+                "google_tts": {
+                    "title": "Google TTS",
+                    "custom_url": "Custom URL"
+                },
+                "youdao_tts": {
+                    "title": "Youdao Dict Voice",
+                    "accent": "English Accent",
+                    "us": "American (US)",
+                    "uk": "British (UK)"
+                },
+                "system_tts": {
+                    "title": "System / Edge Voices",
+                    "voice": "Voice",
+                    "auto_voice": "Auto (Match Language)",
+                    "rate": "Speed",
+                    "pitch": "Pitch",
+                    "preview": "Preview"
                 }
             },
             "collection": {
@@ -459,6 +478,8 @@
             "add_collection_success": "Add to collection successfully",
             "recognizing": "Recognizing…",
             "speak": "Speak",
+            "auto_speak_on": "Auto Speak: On",
+            "auto_speak_off": "Auto Speak: Off",
             "copy": "Copy",
             "retry": "Try again",
             "delete_newline": "Delete Newline",

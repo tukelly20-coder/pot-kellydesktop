@@ -6,8 +6,7 @@ import { HiOutlineVolumeUp } from 'react-icons/hi';
 import { appWindow } from '@tauri-apps/api/window';
 import toast, { Toaster } from 'react-hot-toast';
 import { listen } from '@tauri-apps/api/event';
-import { MdContentCopy } from 'react-icons/md';
-import { MdSmartButton } from 'react-icons/md';
+import { MdContentCopy, MdSmartButton, MdRecordVoiceOver, MdVoiceOverOff } from 'react-icons/md';
 import { useTranslation } from 'react-i18next';
 import { HiTranslate } from 'react-icons/hi';
 import { LuDelete } from 'react-icons/lu';
@@ -42,6 +41,7 @@ export default function SourceArea(props) {
     const [recognizeLanguage] = useConfig('recognize_language', 'auto');
     const [recognizeServiceList] = useConfig('recognize_service_list', ['system', 'tesseract']);
     const [ttsServiceList] = useConfig('tts_service_list', ['lingva_tts']);
+    const [autoSpeak, setAutoSpeak, getAutoSpeak] = useConfig('translate_auto_speak', false);
     const [hideWindow] = useConfig('translate_hide_window', false);
     const [hideSource] = useConfig('hide_source', false);
     const [ttsPluginInfo, setTtsPluginInfo] = useState();
@@ -51,6 +51,81 @@ export default function SourceArea(props) {
     const { t } = useTranslation();
     const textAreaRef = useRef();
     const speak = useVoice();
+    const ttsServiceListRef = useRef(ttsServiceList);
+    const ttsPluginInfoRef = useRef(ttsPluginInfo);
+    const serviceInstanceConfigMapRef = useRef(serviceInstanceConfigMap);
+    const lastAutoSpokenRef = useRef({ text: '', time: 0 });
+
+    useEffect(() => {
+        ttsServiceListRef.current = ttsServiceList;
+    }, [ttsServiceList]);
+    useEffect(() => {
+        ttsPluginInfoRef.current = ttsPluginInfo;
+    }, [ttsPluginInfo]);
+    useEffect(() => {
+        serviceInstanceConfigMapRef.current = serviceInstanceConfigMap;
+    }, [serviceInstanceConfigMap]);
+
+    const speakText = async (text, lang = '', forcePlay = false) => {
+        const trimmed = (text || '').trim();
+        if (!trimmed) return;
+        const currentTtsList = ttsServiceListRef.current;
+        const instanceKey = currentTtsList?.[0];
+        let detected = lang;
+        if (!detected) {
+            detected = await detect(trimmed);
+            setDetectLanguage(detected);
+        }
+        if (getServiceSouceType(instanceKey) === ServiceSourceType.PLUGIN) {
+            const pluginInfo = ttsPluginInfoRef.current;
+            if (!pluginInfo || !(detected in pluginInfo.language)) {
+                throw new Error('Language not supported');
+            }
+            const pluginConfig = serviceInstanceConfigMapRef.current?.[instanceKey];
+            let [func, utils] = await invoke_plugin('tts', getServiceName(instanceKey));
+            let data = await func(trimmed, pluginInfo.language[detected], {
+                config: pluginConfig,
+                utils,
+            });
+            speak(data, forcePlay);
+        } else {
+            const serviceName = instanceKey ? getServiceName(instanceKey) : 'lingva_tts';
+            const ttsService = builtinTtsServices[serviceName] ?? builtinTtsServices['lingva_tts'];
+            if (!ttsService) {
+                throw new Error('TTS service not found: ' + (instanceKey ?? 'none'));
+            }
+            if (!(detected in ttsService.Language)) {
+                throw new Error('Language not supported');
+            }
+            const instanceConfig = serviceInstanceConfigMapRef.current?.[instanceKey];
+            let data = await ttsService.tts(
+                trimmed,
+                ttsService.Language[detected],
+                {
+                    config: instanceConfig,
+                }
+            );
+            speak(data, forcePlay);
+        }
+    };
+
+    const maybeAutoSpeak = async (text, detectedLang = '') => {
+        const trimmed = (text || '').trim();
+        if (!trimmed) return;
+        let enabled = getAutoSpeak();
+        if (enabled === null) {
+            enabled = (await store.get('translate_auto_speak')) ?? false;
+        }
+        if (!enabled) return;
+        const now = Date.now();
+        if (lastAutoSpokenRef.current.text === trimmed && now - lastAutoSpokenRef.current.time < 1500) {
+            return;
+        }
+        lastAutoSpokenRef.current = { text: trimmed, time: now };
+        speakText(trimmed, detectedLang, true).catch((e) => {
+            console.warn('Auto speak failed:', e);
+        });
+    };
 
     const handleNewText = async (text) => {
         text = text.trim();
@@ -98,8 +173,9 @@ export default function SourceArea(props) {
                             } else {
                                 setSourceText(newText);
                             }
-                            detect_language(newText).then(() => {
+                            detect_language(newText).then((detected) => {
                                 syncSourceText();
+                                maybeAutoSpeak(newText, detected);
                             });
                         },
                         (e) => {
@@ -135,8 +211,9 @@ export default function SourceArea(props) {
                                 } else {
                                     setSourceText(newText);
                                 }
-                                detect_language(newText).then(() => {
+                                detect_language(newText).then((detected) => {
                                     syncSourceText();
+                                    maybeAutoSpeak(newText, detected);
                                 });
                             },
                             (e) => {
@@ -162,8 +239,9 @@ export default function SourceArea(props) {
             } else {
                 setSourceText(newText);
             }
-            detect_language(newText).then(() => {
+            detect_language(newText).then((detected) => {
                 syncSourceText();
+                maybeAutoSpeak(newText, detected);
             });
         }
     };
@@ -171,8 +249,9 @@ export default function SourceArea(props) {
     const keyDown = (event) => {
         if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault();
-            detect_language(sourceText).then(() => {
+            detect_language(sourceText).then((detected) => {
                 syncSourceText();
+                maybeAutoSpeak(sourceText, detected);
             });
         }
         if (event.key === 'Escape') {
@@ -181,37 +260,7 @@ export default function SourceArea(props) {
     };
 
     const handleSpeak = async () => {
-        const instanceKey = ttsServiceList[0];
-        let detected = detectLanguage;
-        if (detected === '') {
-            detected = await detect(sourceText);
-            setDetectLanguage(detected);
-        }
-        if (getServiceSouceType(instanceKey) === ServiceSourceType.PLUGIN) {
-            if (!(detected in ttsPluginInfo.language)) {
-                throw new Error('Language not supported');
-            }
-            const pluginConfig = serviceInstanceConfigMap[instanceKey];
-            let [func, utils] = await invoke_plugin('tts', getServiceName(instanceKey));
-            let data = await func(sourceText, ttsPluginInfo.language[detected], {
-                config: pluginConfig,
-                utils,
-            });
-            speak(data);
-        } else {
-            if (!(detected in builtinTtsServices[getServiceName(instanceKey)].Language)) {
-                throw new Error('Language not supported');
-            }
-            const instanceConfig = serviceInstanceConfigMap[instanceKey];
-            let data = await builtinTtsServices[getServiceName(instanceKey)].tts(
-                sourceText,
-                builtinTtsServices[getServiceName(instanceKey)].Language[detected],
-                {
-                    config: instanceConfig,
-                }
-            );
-            speak(data);
-        }
+        await speakText(sourceText, detectLanguage, false);
     };
 
     useEffect(() => {
@@ -284,7 +333,9 @@ export default function SourceArea(props) {
     }, [sourceText]);
 
     const detect_language = async (text) => {
-        setDetectLanguage(await detect(text));
+        const detected = await detect(text);
+        setDetectLanguage(detected);
+        return detected;
     };
 
     let sourceTextChangeTimer = null;
@@ -435,6 +486,23 @@ export default function SourceArea(props) {
                                     }}
                                 >
                                     <HiOutlineVolumeUp className='text-[16px]' />
+                                </Button>
+                            </Tooltip>
+                            <Tooltip content={autoSpeak ? t('translate.auto_speak_on') : t('translate.auto_speak_off')}>
+                                <Button
+                                    isIconOnly
+                                    variant={autoSpeak ? 'flat' : 'light'}
+                                    color={autoSpeak ? 'primary' : 'default'}
+                                    size='sm'
+                                    onPress={() => {
+                                        setAutoSpeak(!autoSpeak);
+                                    }}
+                                >
+                                    {autoSpeak ? (
+                                        <MdRecordVoiceOver className='text-[16px]' />
+                                    ) : (
+                                        <MdVoiceOverOff className='text-[16px]' />
+                                    )}
                                 </Button>
                             </Tooltip>
                             <Tooltip content={t('translate.copy')}>

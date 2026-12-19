@@ -19,6 +19,7 @@ export default function Translate() {
     const [secondLanguage, setSecondLanguage] = useConfig('translate_second_language', 'en');
     const [detectEngine, setDetectEngine] = useConfig('translate_detect_engine', 'baidu');
     const [autoCopy, setAutoCopy] = useConfig('translate_auto_copy', 'disable');
+    const [autoSpeak, setAutoSpeak] = useConfig('translate_auto_speak', false);
     const [incrementalTranslate, setIncrementalTranslate] = useConfig('incremental_translate', false);
     const [historyDisable, setHistoryDisable] = useConfig('history_disable', false);
     const [dynamicTranslate, setDynamicTranslate] = useConfig('dynamic_translate', false);
@@ -154,6 +155,17 @@ export default function Translate() {
                                     <DropdownItem key='disable'>{t('config.translate.disable')}</DropdownItem>
                                 </DropdownMenu>
                             </Dropdown>
+                        )}
+                    </div>
+                    <div className='config-item'>
+                        <h3 className='my-auto mx-0'>{t('config.translate.auto_speak')}</h3>
+                        {autoSpeak !== null && (
+                            <Switch
+                                isSelected={autoSpeak}
+                                onValueChange={(v) => {
+                                    setAutoSpeak(v);
+                                }}
+                            />
                         )}
                     </div>
                     <div className='config-item'>
