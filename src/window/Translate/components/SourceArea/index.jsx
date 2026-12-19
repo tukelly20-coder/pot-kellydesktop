@@ -317,7 +317,9 @@ export default function SourceArea(props) {
             invoke('gen_pinyin', { text: trimmed })
                 .then((res) => {
                     if (!cancelled) {
-                        setSourcePinyin(typeof res === 'string' ? res.trim() : '');
+                        const raw = typeof res === 'string' ? res.trim() : '';
+                        const pinyinOnly = raw.replace(/[\u4e00-\u9fff]+\s*\[([^\]]+)\]/g, '$1').trim();
+                        setSourcePinyin(pinyinOnly);
                     }
                 })
                 .catch(() => {
