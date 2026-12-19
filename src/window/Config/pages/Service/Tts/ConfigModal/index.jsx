@@ -18,11 +18,17 @@ export default function ConfigModal(props) {
     const pluginServiceFlag = whetherPluginService(serviceInstanceKey);
     const serviceName = getServiceName(serviceInstanceKey);
     const { t } = useTranslation();
-    const ConfigComponent = pluginServiceFlag ? PluginConfig : builtinServices[serviceName].Config;
+    const builtinService = builtinServices[serviceName];
+    const ConfigComponent = pluginServiceFlag ? PluginConfig : builtinService?.Config;
 
-    return pluginServiceFlag && !(serviceName in pluginList) ? (
-        <></>
-    ) : (
+    if (pluginServiceFlag && (!pluginList || !(serviceName in pluginList))) {
+        return <></>;
+    }
+    if (!pluginServiceFlag && !builtinService) {
+        return <></>;
+    }
+
+    return (
         <Modal
             isOpen={isOpen}
             onOpenChange={onOpenChange}
@@ -35,7 +41,7 @@ export default function ConfigModal(props) {
                             {serviceSourceType === ServiceSourceType.BUILDIN && (
                                 <>
                                     <img
-                                        src={builtinServices[serviceName].info.icon}
+                                        src={builtinService.info.icon}
                                         className='h-[24px] w-[24px] my-auto'
                                         draggable={false}
                                     />
@@ -60,7 +66,7 @@ export default function ConfigModal(props) {
                             <ConfigComponent
                                 name={serviceName}
                                 instanceKey={serviceInstanceKey}
-                                pluginType='translate'
+                                pluginType='tts'
                                 pluginList={pluginList}
                                 updateServiceList={updateServiceInstanceList}
                                 onClose={onClose}

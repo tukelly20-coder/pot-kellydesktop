@@ -2,18 +2,20 @@ import { DragDropContext, Draggable, Droppable } from 'react-beautiful-dnd';
 import { Card, Spacer, Button, useDisclosure } from '@nextui-org/react';
 import toast, { Toaster } from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { useToastStyle } from '../../../../../hooks';
 import SelectPluginModal from '../SelectPluginModal';
 import { osType } from '../../../../../utils/env';
 import { useConfig, deleteKey } from '../../../../../hooks';
+import { ServiceSourceType, getServiceName, getServiceSouceType } from '../../../../../utils/service_instance';
+import * as builtinServices from '../../../../../services/tts';
 import ServiceItem from './ServiceItem';
 import SelectModal from './SelectModal';
 import ConfigModal from './ConfigModal';
 
 export default function Tts(props) {
-    const { pluginList } = props;
+    const { pluginList = {} } = props;
     const {
         isOpen: isSelectPluginOpen,
         onOpen: onSelectPluginOpen,
@@ -28,6 +30,25 @@ export default function Tts(props) {
     const { t } = useTranslation();
     const toastStyle = useToastStyle();
 
+    const isValidInstance = (instanceKey) => {
+        if (typeof instanceKey !== 'string' || instanceKey.trim() === '') return false;
+        const sourceType = getServiceSouceType(instanceKey);
+        const serviceName = getServiceName(instanceKey);
+        if (sourceType === ServiceSourceType.PLUGIN) {
+            return Boolean(pluginList && serviceName in pluginList);
+        }
+        return Boolean(builtinServices[serviceName]);
+    };
+
+    const safeServiceList = Array.isArray(ttsServiceInstanceList) ? ttsServiceInstanceList.filter(isValidInstance) : [];
+
+    useEffect(() => {
+        if (ttsServiceInstanceList === null) return;
+        if (!Array.isArray(ttsServiceInstanceList) || ttsServiceInstanceList.length === 0) {
+            setTtsServiceInstanceList(['lingva_tts']);
+        }
+    }, [ttsServiceInstanceList, setTtsServiceInstanceList]);
+
     const reorder = (list, startIndex, endIndex) => {
         const result = Array.from(list);
         const [removed] = result.splice(startIndex, 1);
@@ -36,24 +57,25 @@ export default function Tts(props) {
     };
     const onDragEnd = async (result) => {
         if (!result.destination) return;
-        const items = reorder(ttsServiceInstanceList, result.source.index, result.destination.index);
+        const items = reorder(safeServiceList, result.source.index, result.destination.index);
         setTtsServiceInstanceList(items);
     };
 
     const deleteServiceInstance = (instanceKey) => {
-        if (ttsServiceInstanceList.length === 1) {
+        if (safeServiceList.length <= 1) {
             toast.error(t('config.service.least'), { style: toastStyle });
             return;
         } else {
-            setTtsServiceInstanceList(ttsServiceInstanceList.filter((x) => x !== instanceKey));
+            setTtsServiceInstanceList(safeServiceList.filter((x) => x !== instanceKey));
             deleteKey(instanceKey);
         }
     };
     const updateServiceInstanceList = (instanceKey) => {
-        if (ttsServiceInstanceList.includes(instanceKey)) {
+        const currentList = Array.isArray(ttsServiceInstanceList) ? ttsServiceInstanceList : [];
+        if (currentList.includes(instanceKey)) {
             return;
         } else {
-            const newList = [...ttsServiceInstanceList, instanceKey];
+            const newList = [...currentList, instanceKey];
             setTtsServiceInstanceList(newList);
         }
     };
@@ -77,36 +99,36 @@ export default function Tts(props) {
                                 ref={provided.innerRef}
                                 {...provided.droppableProps}
                             >
-                                {ttsServiceInstanceList !== null &&
-                                    ttsServiceInstanceList.map((x, i) => {
-                                        return (
-                                            <Draggable
-                                                key={x}
-                                                draggableId={x}
-                                                index={i}
-                                            >
-                                                {(provided) => {
-                                                    return (
-                                                        <div
-                                                            ref={provided.innerRef}
-                                                            {...provided.draggableProps}
-                                                        >
-                                                            <ServiceItem
-                                                                {...provided.dragHandleProps}
-                                                                serviceInstanceKey={x}
-                                                                key={x}
-                                                                pluginList={pluginList}
-                                                                deleteServiceInstance={deleteServiceInstance}
-                                                                setCurrentConfigKey={setCurrentConfigKey}
-                                                                onConfigOpen={onConfigOpen}
-                                                            />
-                                                            <Spacer y={2} />
-                                                        </div>
-                                                    );
-                                                }}
-                                            </Draggable>
-                                        );
-                                    })}
+                                {safeServiceList.map((x, i) => {
+                                    return (
+                                        <Draggable
+                                            key={x}
+                                            draggableId={x}
+                                            index={i}
+                                        >
+                                            {(provided) => {
+                                                return (
+                                                    <div
+                                                        ref={provided.innerRef}
+                                                        {...provided.draggableProps}
+                                                    >
+                                                        <ServiceItem
+                                                            {...provided.dragHandleProps}
+                                                            serviceInstanceKey={x}
+                                                            key={x}
+                                                            pluginList={pluginList}
+                                                            deleteServiceInstance={deleteServiceInstance}
+                                                            setCurrentConfigKey={setCurrentConfigKey}
+                                                            onConfigOpen={onConfigOpen}
+                                                        />
+                                                        <Spacer y={2} />
+                                                    </div>
+                                                );
+                                            }}
+                                        </Draggable>
+                                    );
+                                })}
+                                {provided.placeholder}
                             </div>
                         )}
                     </Droppable>

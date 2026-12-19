@@ -81,6 +81,10 @@ export function Config(props) {
                         <DropdownMenu
                             aria-label='system tts voice'
                             className='max-h-[40vh] overflow-y-auto'
+                            items={[
+                                { key: '__auto__', label: t('services.tts.system_tts.auto_voice'), description: '' },
+                                ...voices.map((v) => ({ key: v.name, label: v.name, description: v.lang })),
+                            ]}
                             onAction={(key) => {
                                 setSystemConfig({
                                     ...systemConfig,
@@ -88,15 +92,14 @@ export function Config(props) {
                                 });
                             }}
                         >
-                            <DropdownItem key='__auto__'>{t('services.tts.system_tts.auto_voice')}</DropdownItem>
-                            {voices.map((v) => (
+                            {(item) => (
                                 <DropdownItem
-                                    key={v.name}
-                                    description={v.lang}
+                                    key={item.key}
+                                    description={item.description || undefined}
                                 >
-                                    {v.name}
+                                    {item.label}
                                 </DropdownItem>
-                            ))}
+                            )}
                         </DropdownMenu>
                     </Dropdown>
                 </div>

@@ -22,47 +22,52 @@ export default function ServiceItem(props) {
 
     const serviceSourceType = getServiceSouceType(serviceInstanceKey);
     const serviceName = getServiceName(serviceInstanceKey);
+    const builtinService = builtinServices[serviceName];
+    const safeConfig = serviceInstanceConfig || {};
 
-    return serviceSourceType === ServiceSourceType.PLUGIN && !(serviceName in pluginList) ? (
-        <></>
-    ) : (
-        serviceInstanceConfig !== null && (
-            <div className='bg-content2 rounded-md px-[10px] py-[20px] flex justify-between'>
-                <div className='flex'>
-                    <div
-                        {...drag}
-                        className='text-2xl my-auto'
-                    >
-                        <RxDragHandleHorizontal />
-                    </div>
+    if (serviceSourceType === ServiceSourceType.PLUGIN && (!pluginList || !(serviceName in pluginList))) {
+        return <></>;
+    }
+    if (serviceSourceType === ServiceSourceType.BUILDIN && !builtinService) {
+        return <></>;
+    }
 
-                    <Spacer x={2} />
-                    {serviceSourceType === ServiceSourceType.BUILDIN && (
-                        <>
-                            <img
-                                src={`${builtinServices[serviceName].info.icon}`}
-                                className='h-[24px] w-[24px] my-auto'
-                                draggable={false}
-                            />
-                            <Spacer x={2} />
-                            <h2 className='my-auto'>
-                                {serviceInstanceConfig[INSTANCE_NAME_CONFIG_KEY] ||
-                                    t(`services.tts.${serviceName}.title`)}
-                            </h2>
-                        </>
-                    )}
-                    {serviceSourceType === ServiceSourceType.PLUGIN && (
-                        <>
-                            <img
-                                src={pluginList[serviceName].icon}
-                                className='h-[24px] w-[24px] my-auto'
-                                draggable={false}
-                            />
-                            <Spacer x={2} />
-                            <h2 className='my-auto'>{`${serviceInstanceConfig[INSTANCE_NAME_CONFIG_KEY] || pluginList[serviceName].display} [${t('common.plugin')}]`}</h2>
-                        </>
-                    )}
+    return (
+        <div className='bg-content2 rounded-md px-[10px] py-[20px] flex justify-between'>
+            <div className='flex'>
+                <div
+                    {...drag}
+                    className='text-2xl my-auto'
+                >
+                    <RxDragHandleHorizontal />
                 </div>
+
+                <Spacer x={2} />
+                {serviceSourceType === ServiceSourceType.BUILDIN && (
+                    <>
+                        <img
+                            src={`${builtinService.info.icon}`}
+                            className='h-[24px] w-[24px] my-auto'
+                            draggable={false}
+                        />
+                        <Spacer x={2} />
+                        <h2 className='my-auto'>
+                            {safeConfig[INSTANCE_NAME_CONFIG_KEY] || t(`services.tts.${serviceName}.title`)}
+                        </h2>
+                    </>
+                )}
+                {serviceSourceType === ServiceSourceType.PLUGIN && (
+                    <>
+                        <img
+                            src={pluginList[serviceName].icon}
+                            className='h-[24px] w-[24px] my-auto'
+                            draggable={false}
+                        />
+                        <Spacer x={2} />
+                        <h2 className='my-auto'>{`${safeConfig[INSTANCE_NAME_CONFIG_KEY] || pluginList[serviceName].display} [${t('common.plugin')}]`}</h2>
+                    </>
+                )}
+            </div>
                 <div className='flex'>
                     <Button
                         isIconOnly
@@ -89,6 +94,5 @@ export default function ServiceItem(props) {
                     </Button>
                 </div>
             </div>
-        )
     );
 }
