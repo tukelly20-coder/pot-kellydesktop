@@ -64,7 +64,7 @@ export default function TargetArea(props) {
 
     const [appFontSize] = useConfig('app_font_size', 16);
     const [collectionServiceList] = useConfig('collection_service_list', []);
-    const [ttsServiceList] = useConfig('tts_service_list', ['lingva_tts', 'google_tts']);
+    const [ttsServiceList] = useConfig('tts_service_list', ['google_tts', 'lingva_tts']);
     const [translateSecondLanguage] = useConfig('translate_second_language', 'en');
     const [historyDisable] = useConfig('history_disable', false);
     const [isLoading, setIsLoading] = useState(false);
@@ -396,8 +396,8 @@ export default function TargetArea(props) {
             });
             speak(data);
         } else {
-            const serviceName = instanceKey ? getServiceName(instanceKey) : 'lingva_tts';
-            const ttsService = builtinTtsServices[serviceName] ?? builtinTtsServices['lingva_tts'];
+            const serviceName = instanceKey ? getServiceName(instanceKey) : 'google_tts';
+            const ttsService = builtinTtsServices[serviceName] ?? builtinTtsServices['google_tts'];
             if (!ttsService) {
                 throw new Error('TTS service not found: ' + (instanceKey ?? 'none'));
             }

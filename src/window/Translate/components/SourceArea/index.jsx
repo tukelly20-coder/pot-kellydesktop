@@ -26,6 +26,8 @@ export const sourceTextAtom = atom('');
 export const detectLanguageAtom = atom('');
 
 const CJK_RE = /[\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+const CJK_COMPAT_RE = /[\u2e80-\u2eff\u2f00-\u2fdf\uf900-\ufaff]/g;
+const normalizeCjkCompat = (text) => (text ? text.replace(CJK_COMPAT_RE, (ch) => ch.normalize('NFKC')) : text);
 
 let unlisten = null;
 let timer = null;
@@ -40,7 +42,7 @@ export default function SourceArea(props) {
     const [deleteNewline] = useConfig('translate_delete_newline', false);
     const [recognizeLanguage] = useConfig('recognize_language', 'auto');
     const [recognizeServiceList] = useConfig('recognize_service_list', ['system', 'tesseract']);
-    const [ttsServiceList] = useConfig('tts_service_list', ['lingva_tts', 'google_tts']);
+    const [ttsServiceList] = useConfig('tts_service_list', ['google_tts', 'lingva_tts']);
     const [autoSpeak, setAutoSpeak, getAutoSpeak] = useConfig('translate_auto_speak', false);
     const [autoSpeakTwice, setAutoSpeakTwice, getAutoSpeakTwice] = useConfig('translate_auto_speak_twice', false);
     const [hideWindow] = useConfig('translate_hide_window', false);
@@ -97,8 +99,8 @@ export default function SourceArea(props) {
                 utils,
             });
         } else {
-            const serviceName = instanceKey ? getServiceName(instanceKey) : 'lingva_tts';
-            const ttsService = builtinTtsServices[serviceName] ?? builtinTtsServices['lingva_tts'];
+            const serviceName = instanceKey ? getServiceName(instanceKey) : 'google_tts';
+            const ttsService = builtinTtsServices[serviceName] ?? builtinTtsServices['google_tts'];
             if (!ttsService) {
                 throw new Error('TTS service not found: ' + (instanceKey ?? 'none'));
             }
@@ -115,7 +117,7 @@ export default function SourceArea(props) {
     const speakText = async (text, lang = '', forcePlay = false, speakTwice = false) => {
         clearSecondSpeak();
         const currentSeq = speakSeqRef.current;
-        const trimmed = (text || '').trim();
+        const trimmed = normalizeCjkCompat(text || '').trim();
         if (!trimmed) return;
         const currentTtsList = ttsServiceListRef.current;
         const firstKey = currentTtsList?.[0];
@@ -272,11 +274,12 @@ export default function SourceArea(props) {
             }
         } else {
             setWindowType('[SELECTION_TRANSLATE]');
-            let newText = text.trim();
+            const normalizedText = normalizeCjkCompat(text);
+            let newText = normalizedText.trim();
             if (deleteNewline) {
-                newText = text.replace(/\-\s+/g, '').replace(/\s+/g, ' ');
+                newText = normalizedText.replace(/\-\s+/g, '').replace(/\s+/g, ' ');
             } else {
-                newText = text.trim();
+                newText = normalizedText.trim();
             }
             if (incrementalTranslate) {
                 setSourceText((old) => {

@@ -23,9 +23,9 @@ export default function Tts(props) {
     } = useDisclosure();
     const { isOpen: isSelectOpen, onOpen: onSelectOpen, onOpenChange: onSelectOpenChange } = useDisclosure();
     const { isOpen: isConfigOpen, onOpen: onConfigOpen, onOpenChange: onConfigOpenChange } = useDisclosure();
-    const [currentConfigKey, setCurrentConfigKey] = useState('lingva_tts');
+    const [currentConfigKey, setCurrentConfigKey] = useState('google_tts');
     // now it's service instance list
-    const [ttsServiceInstanceList, setTtsServiceInstanceList] = useConfig('tts_service_list', ['lingva_tts', 'google_tts']);
+    const [ttsServiceInstanceList, setTtsServiceInstanceList] = useConfig('tts_service_list', ['google_tts', 'lingva_tts']);
 
     const { t } = useTranslation();
     const toastStyle = useToastStyle();
@@ -45,7 +45,7 @@ export default function Tts(props) {
     useEffect(() => {
         if (ttsServiceInstanceList === null) return;
         if (!Array.isArray(ttsServiceInstanceList) || ttsServiceInstanceList.length === 0) {
-            setTtsServiceInstanceList(['lingva_tts']);
+            setTtsServiceInstanceList(['google_tts']);
         }
     }, [ttsServiceInstanceList, setTtsServiceInstanceList]);
 
