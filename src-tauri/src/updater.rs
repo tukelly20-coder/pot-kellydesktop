@@ -2,6 +2,7 @@ use crate::config::{get, set};
 use crate::window::updater_window;
 use log::{info, warn};
 
+#[cfg(updater)]
 pub fn check_update(app_handle: tauri::AppHandle) {
     let enable = match get("check_update") {
         Some(v) => v.as_bool().unwrap(),
@@ -26,3 +27,6 @@ pub fn check_update(app_handle: tauri::AppHandle) {
         });
     }
 }
+
+#[cfg(not(updater))]
+pub fn check_update(_app_handle: tauri::AppHandle) {}
