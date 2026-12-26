@@ -4,6 +4,18 @@ import { invoke } from '@tauri-apps/api';
 import { recognize as tesseractRecognize } from '../tesseract';
 import { Language } from './info';
 
+const CJK_CHAR_RE = /[\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g;
+
+function hasMixedCjkAndVietnamese(text) {
+    if (!text) return false;
+    const trimmed = text.trim();
+    const cjkChars = (trimmed.match(CJK_CHAR_RE) || []).length;
+    if (cjkChars < 1) return false;
+    const latinChars = (trimmed.match(/[A-Za-z]/g) || []).length;
+    const hasViOrNonViLatin = /[äöüÄÖÜåÅøØæÆœŒðÐþÞăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i.test(trimmed);
+    return latinChars >= 6 && hasViOrNonViLatin;
+}
+
 function looksLikeGarbledVietnameseOcr(text) {
     if (!text) return false;
     const trimmed = text.trim();
@@ -18,7 +30,7 @@ function looksLikeGarbledVietnameseOcr(text) {
     if (hasNonViLatin && hasViOrAccent) return true;
 
     const latinChars = (trimmed.match(/[A-Za-z]/g) || []).length;
-    const cjkChars = (trimmed.match(/[\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g) || []).length;
+    const cjkChars = (trimmed.match(CJK_CHAR_RE) || []).length;
     if (hasNonViLatin && latinChars >= 12 && cjkChars >= 1 && cjkChars / (latinChars + cjkChars) < 0.2) {
         return true;
     }
@@ -128,13 +140,15 @@ export async function recognize(base64, lang) {
             }
             const trimmedResult = (result || '').trim();
             const detectedLang = lang === Language.auto && trimmedResult ? await detect(trimmedResult) : '';
+            const mixedViZh = lang === Language.auto && hasMixedCjkAndVietnamese(trimmedResult);
             if (
                 lang === Language.auto &&
                 base64 &&
-                (!trimmedResult || looksLikeGarbledVietnameseOcr(trimmedResult) || detectedLang === Language.vi)
+                (!trimmedResult || mixedViZh || looksLikeGarbledVietnameseOcr(trimmedResult) || detectedLang === Language.vi)
             ) {
                 try {
-                    const fallbackResult = await tesseractRecognize(base64, 'vie+eng');
+                    const fallbackLang = mixedViZh ? 'vie+chi_sim+eng' : 'vie+eng';
+                    const fallbackResult = await tesseractRecognize(base64, fallbackLang);
                     if (fallbackResult && fallbackResult.trim()) {
                         return fallbackResult.trim();
                     }
