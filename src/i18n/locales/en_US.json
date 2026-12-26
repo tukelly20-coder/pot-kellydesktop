@@ -480,6 +480,8 @@
             "speak": "Speak",
             "auto_speak_on": "Auto Speak: On",
             "auto_speak_off": "Auto Speak: Off",
+            "auto_speak_twice_on": "Auto Speak 2×: On (0.5s delay)",
+            "auto_speak_twice_off": "Auto Speak 2×: Off",
             "copy": "Copy",
             "retry": "Try again",
             "delete_newline": "Delete Newline",

@@ -25,7 +25,7 @@ import { debug } from 'tauri-plugin-log-api';
 export const sourceTextAtom = atom('');
 export const detectLanguageAtom = atom('');
 
-const CJK_RE = /[\u4e00-\u9fff]/;
+const CJK_RE = /[\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
 
 let unlisten = null;
 let timer = null;
@@ -40,8 +40,9 @@ export default function SourceArea(props) {
     const [deleteNewline] = useConfig('translate_delete_newline', false);
     const [recognizeLanguage] = useConfig('recognize_language', 'auto');
     const [recognizeServiceList] = useConfig('recognize_service_list', ['system', 'tesseract']);
-    const [ttsServiceList] = useConfig('tts_service_list', ['lingva_tts']);
+    const [ttsServiceList] = useConfig('tts_service_list', ['lingva_tts', 'google_tts']);
     const [autoSpeak, setAutoSpeak, getAutoSpeak] = useConfig('translate_auto_speak', false);
+    const [autoSpeakTwice, setAutoSpeakTwice, getAutoSpeakTwice] = useConfig('translate_auto_speak_twice', false);
     const [hideWindow] = useConfig('translate_hide_window', false);
     const [hideSource] = useConfig('hide_source', false);
     const [ttsPluginInfo, setTtsPluginInfo] = useState();
@@ -55,6 +56,16 @@ export default function SourceArea(props) {
     const ttsPluginInfoRef = useRef(ttsPluginInfo);
     const serviceInstanceConfigMapRef = useRef(serviceInstanceConfigMap);
     const lastAutoSpokenRef = useRef({ text: '', time: 0 });
+    const secondSpeakTimerRef = useRef(null);
+    const speakSeqRef = useRef(0);
+
+    const clearSecondSpeak = () => {
+        speakSeqRef.current += 1;
+        if (secondSpeakTimerRef.current) {
+            clearTimeout(secondSpeakTimerRef.current);
+            secondSpeakTimerRef.current = null;
+        }
+    };
 
     useEffect(() => {
         ttsServiceListRef.current = ttsServiceList;
@@ -66,28 +77,25 @@ export default function SourceArea(props) {
         serviceInstanceConfigMapRef.current = serviceInstanceConfigMap;
     }, [serviceInstanceConfigMap]);
 
-    const speakText = async (text, lang = '', forcePlay = false) => {
-        const trimmed = (text || '').trim();
-        if (!trimmed) return;
-        const currentTtsList = ttsServiceListRef.current;
-        const instanceKey = currentTtsList?.[0];
-        let detected = lang;
-        if (!detected) {
-            detected = await detect(trimmed);
-            setDetectLanguage(detected);
-        }
+    const fetchTtsAudio = async (instanceKey, text, detected) => {
         if (getServiceSouceType(instanceKey) === ServiceSourceType.PLUGIN) {
-            const pluginInfo = ttsPluginInfoRef.current;
+            const isPrimary = instanceKey === ttsServiceListRef.current?.[0];
+            let pluginInfo = isPrimary ? ttsPluginInfoRef.current : null;
+            if (!pluginInfo) {
+                const infoStr = await readTextFile(`plugins/tts/${getServiceName(instanceKey)}/info.json`, {
+                    dir: BaseDirectory.AppConfig,
+                });
+                pluginInfo = JSON.parse(infoStr);
+            }
             if (!pluginInfo || !(detected in pluginInfo.language)) {
                 throw new Error('Language not supported');
             }
             const pluginConfig = serviceInstanceConfigMapRef.current?.[instanceKey];
             let [func, utils] = await invoke_plugin('tts', getServiceName(instanceKey));
-            let data = await func(trimmed, pluginInfo.language[detected], {
+            return await func(text, pluginInfo.language[detected], {
                 config: pluginConfig,
                 utils,
             });
-            speak(data, forcePlay);
         } else {
             const serviceName = instanceKey ? getServiceName(instanceKey) : 'lingva_tts';
             const ttsService = builtinTtsServices[serviceName] ?? builtinTtsServices['lingva_tts'];
@@ -98,15 +106,49 @@ export default function SourceArea(props) {
                 throw new Error('Language not supported');
             }
             const instanceConfig = serviceInstanceConfigMapRef.current?.[instanceKey];
-            let data = await ttsService.tts(
-                trimmed,
-                ttsService.Language[detected],
-                {
-                    config: instanceConfig,
-                }
-            );
-            speak(data, forcePlay);
+            return await ttsService.tts(text, ttsService.Language[detected], {
+                config: instanceConfig,
+            });
         }
+    };
+
+    const speakText = async (text, lang = '', forcePlay = false, speakTwice = false) => {
+        clearSecondSpeak();
+        const currentSeq = speakSeqRef.current;
+        const trimmed = (text || '').trim();
+        if (!trimmed) return;
+        const currentTtsList = ttsServiceListRef.current;
+        const firstKey = currentTtsList?.[0];
+        const secondKey = currentTtsList?.length > 1 ? currentTtsList[1] : firstKey;
+        let detected = lang;
+        if (!detected) {
+            detected = await detect(trimmed);
+            setDetectLanguage(detected);
+        }
+        const firstData = await fetchTtsAudio(firstKey, trimmed, detected);
+        if (speakSeqRef.current !== currentSeq) {
+            return;
+        }
+        const secondDataPromise =
+            speakTwice && secondKey && secondKey !== firstKey
+                ? fetchTtsAudio(secondKey, trimmed, detected).catch((e) => {
+                      console.warn('Second TTS failed, falling back to first TTS:', e);
+                      return firstData;
+                  })
+                : Promise.resolve(firstData);
+        const onFirstEnded = speakTwice
+            ? () => {
+                  if (speakSeqRef.current !== currentSeq) return;
+                  secondSpeakTimerRef.current = setTimeout(async () => {
+                      secondSpeakTimerRef.current = null;
+                      if (speakSeqRef.current !== currentSeq) return;
+                      const secondData = await secondDataPromise;
+                      if (speakSeqRef.current !== currentSeq) return;
+                      speak(secondData, true);
+                  }, 500);
+              }
+            : null;
+        speak(firstData, forcePlay, onFirstEnded);
     };
 
     const maybeAutoSpeak = async (text, detectedLang = '') => {
@@ -117,12 +159,16 @@ export default function SourceArea(props) {
             enabled = (await store.get('translate_auto_speak')) ?? false;
         }
         if (!enabled) return;
+        let twice = getAutoSpeakTwice();
+        if (twice === null) {
+            twice = (await store.get('translate_auto_speak_twice')) ?? false;
+        }
         const now = Date.now();
         if (lastAutoSpokenRef.current.text === trimmed && now - lastAutoSpokenRef.current.time < 1500) {
             return;
         }
         lastAutoSpokenRef.current = { text: trimmed, time: now };
-        speakText(trimmed, detectedLang, true).catch((e) => {
+        speakText(trimmed, detectedLang, true, Boolean(twice)).catch((e) => {
             console.warn('Auto speak failed:', e);
         });
     };
@@ -288,6 +334,12 @@ export default function SourceArea(props) {
     }, [ttsServiceList]);
 
     useEffect(() => {
+        return () => {
+            clearSecondSpeak();
+        };
+    }, []);
+
+    useEffect(() => {
         if (
             deleteNewline !== null &&
             incrementalTranslate !== null &&
@@ -318,7 +370,7 @@ export default function SourceArea(props) {
                 .then((res) => {
                     if (!cancelled) {
                         const raw = typeof res === 'string' ? res.trim() : '';
-                        const pinyinOnly = raw.replace(/[\u4e00-\u9fff]+\s*\[([^\]]+)\]/g, '$1').trim();
+                        const pinyinOnly = raw.replace(/[\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+\s*\[([^\]]+)\]/g, '$1').trim();
                         setSourcePinyin(pinyinOnly);
                     }
                 })
@@ -473,9 +525,9 @@ export default function SourceArea(props) {
                     )}
                 </CardBody>
 
-                <CardFooter className='bg-content1 rounded-none rounded-b-[10px] flex justify-between px-[12px] p-[5px]'>
-                    <div className='flex justify-start'>
-                        <ButtonGroup className='mr-[5px]'>
+                <CardFooter className='bg-content1 rounded-none rounded-b-[10px] flex items-center justify-between gap-1 px-[12px] p-[5px] overflow-hidden'>
+                    <div className='flex items-center justify-start min-w-0 flex-1 overflow-hidden'>
+                        <ButtonGroup className='mr-[5px] shrink-0'>
                             <Tooltip content={t('translate.speak')}>
                                 <Button
                                     isIconOnly
@@ -497,6 +549,9 @@ export default function SourceArea(props) {
                                     color={autoSpeak ? 'primary' : 'default'}
                                     size='sm'
                                     onPress={() => {
+                                        if (autoSpeak) {
+                                            clearSecondSpeak();
+                                        }
                                         setAutoSpeak(!autoSpeak);
                                     }}
                                 >
@@ -505,6 +560,25 @@ export default function SourceArea(props) {
                                     ) : (
                                         <MdVoiceOverOff className='text-[16px]' />
                                     )}
+                                </Button>
+                            </Tooltip>
+                            <Tooltip content={autoSpeakTwice ? t('translate.auto_speak_twice_on') : t('translate.auto_speak_twice_off')}>
+                                <Button
+                                    isIconOnly
+                                    variant={autoSpeakTwice ? 'flat' : 'light'}
+                                    color={autoSpeakTwice ? 'primary' : 'default'}
+                                    size='sm'
+                                    onPress={() => {
+                                        const next = !autoSpeakTwice;
+                                        if (next && !autoSpeak) {
+                                            setAutoSpeak(true);
+                                        } else if (!next) {
+                                            clearSecondSpeak();
+                                        }
+                                        setAutoSpeakTwice(next);
+                                    }}
+                                >
+                                    <span className='text-[11px] font-bold leading-none'>2×</span>
                                 </Button>
                             </Tooltip>
                             <Tooltip content={t('translate.copy')}>
@@ -554,7 +628,8 @@ export default function SourceArea(props) {
                                 size='sm'
                                 color='secondary'
                                 variant='dot'
-                                className='my-auto'
+                                className='my-auto min-w-0 max-w-full overflow-hidden'
+                                classNames={{ content: 'truncate' }}
                             >
                                 {t(`languages.${detectLanguage}`)}
                             </Chip>
@@ -566,7 +641,7 @@ export default function SourceArea(props) {
                             color='primary'
                             variant='light'
                             isIconOnly
-                            className='text-[14px] font-bold'
+                            className='text-[14px] font-bold shrink-0'
                             startContent={<HiTranslate className='text-[16px]' />}
                             onPress={() => {
                                 detect_language(sourceText).then(() => {

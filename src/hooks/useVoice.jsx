@@ -3,8 +3,10 @@ import { useCallback, useRef } from 'react';
 export const useVoice = () => {
     const audioRef = useRef(null);
     const objectUrlRef = useRef(null);
+    const onEndedRef = useRef(null);
 
     const stopCurrent = useCallback(() => {
+        onEndedRef.current = null;
         if (audioRef.current) {
             audioRef.current.pause();
             audioRef.current.currentTime = 0;
@@ -20,7 +22,7 @@ export const useVoice = () => {
     }, []);
 
     const playOrStop = useCallback(
-        (data, forcePlay = false) => {
+        (data, forcePlay = false, onEnded = null) => {
             const isSpeaking =
                 typeof window !== 'undefined' &&
                 'speechSynthesis' in window &&
@@ -36,6 +38,17 @@ export const useVoice = () => {
                 console.error('TTS audio data is empty');
                 return;
             }
+
+            onEndedRef.current = typeof onEnded === 'function' ? onEnded : null;
+
+            const handleEnded = () => {
+                const cb = onEndedRef.current;
+                onEndedRef.current = null;
+                stopCurrent();
+                if (cb) {
+                    cb();
+                }
+            };
 
             if (typeof data === 'object' && data.type === 'speechSynthesis') {
                 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
@@ -55,6 +68,8 @@ export const useVoice = () => {
                         );
                         if (exact || prefix) utter.voice = exact || prefix;
                     }
+                    utter.onend = handleEnded;
+                    utter.onerror = () => stopCurrent();
                     window.speechSynthesis.speak(utter);
                 }
                 return;
@@ -73,10 +88,11 @@ export const useVoice = () => {
                 audio.src = data;
             } else {
                 console.error('Unsupported TTS audio data format:', typeof data);
+                onEndedRef.current = null;
                 return;
             }
 
-            audio.addEventListener('ended', stopCurrent);
+            audio.addEventListener('ended', handleEnded);
             audio.addEventListener('error', (e) => {
                 console.error('Audio playback error:', e);
                 stopCurrent();

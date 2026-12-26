@@ -480,6 +480,8 @@
             "speak": "朗读",
             "auto_speak_on": "自动朗读：开",
             "auto_speak_off": "自动朗读：关",
+            "auto_speak_twice_on": "自动朗读 2 次：开（间隔 0.5 秒）",
+            "auto_speak_twice_off": "自动朗读 2 次：关",
             "copy": "复制",
             "retry": "重试",
             "delete_newline": "删除换行",
