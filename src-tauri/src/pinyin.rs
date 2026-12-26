@@ -51,8 +51,8 @@ strip_pat = re.compile(
     r'([\u3400-\u4dbf\u4e00-\u9fff]+)["\'\u201d\u2019]?\s*'
     r'\(([a-z\u00e0-\u024f\u0300-\u036f\u1e00-\u1eff\s\'\-]+)\)'
 )
-# Inject pypinyin into Chinese runs not already followed by a bracket.
-inject_pat = re.compile(r'[\u3400-\u4dbf\u4e00-\u9fff]+(?![\u3400-\u4dbf\u4e00-\u9fff])(?!\s*[（(])')
+# Inject pypinyin into every Chinese run (LLM pinyin parens are already stripped above).
+inject_pat = re.compile(r'[\u3400-\u4dbf\u4e00-\u9fff]+')
 
 def _norm_cjk(m):
     ch = m.group(0)
