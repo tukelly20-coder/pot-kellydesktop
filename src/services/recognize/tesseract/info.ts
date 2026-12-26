@@ -4,7 +4,7 @@ export const info = {
 };
 
 export enum Language {
-    auto = 'eng',
+    auto = 'vie+eng',
     zh_cn = 'chi_sim',
     zh_tw = 'chi_tra',
     en = 'eng',

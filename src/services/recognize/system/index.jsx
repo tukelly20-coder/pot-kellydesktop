@@ -1,9 +1,31 @@
 import detect from '../../../utils/lang_detect';
 import { osType } from '../../../utils/env';
 import { invoke } from '@tauri-apps/api';
+import { recognize as tesseractRecognize } from '../tesseract';
 import { Language } from './info';
 
-export async function recognize(_, lang) {
+function looksLikeGarbledVietnameseOcr(text) {
+    if (!text) return false;
+    const trimmed = text.trim();
+    if (trimmed.length < 6) return false;
+
+    const hasLowercaseEmbeddedQ = /[a-zà-ỹ]Q[a-z]/.test(trimmed);
+    const hasUmlaut = /[äöüÄÖÜ]/.test(trimmed);
+    const hasViOrAccent = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i.test(trimmed);
+
+    if (hasLowercaseEmbeddedQ) return true;
+    if (hasUmlaut && hasViOrAccent) return true;
+
+    const latinChars = (trimmed.match(/[A-Za-z]/g) || []).length;
+    const cjkChars = (trimmed.match(/[\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g) || []).length;
+    if (hasUmlaut && latinChars >= 12 && cjkChars >= 1 && cjkChars / (latinChars + cjkChars) < 0.2) {
+        return true;
+    }
+
+    return false;
+}
+
+export async function recognize(base64, lang) {
     const linuxLangMap = {
         auto: 'auto',
         zh_cn: 'chi_sim',
@@ -95,7 +117,24 @@ export async function recognize(_, lang) {
             result = await invoke('system_ocr', { lang: macOSLangMap[lang] });
             return result.trim();
         case 'Windows_NT':
-            result = await invoke('system_ocr', { lang: windowsLangMap[lang] });
+            try {
+                result = await invoke('system_ocr', { lang: windowsLangMap[lang] });
+            } catch (e) {
+                if (lang === Language.vi && base64) {
+                    return await tesseractRecognize(base64, 'vie');
+                }
+                throw e;
+            }
+            if (lang === Language.auto && base64 && looksLikeGarbledVietnameseOcr(result)) {
+                try {
+                    const vieResult = await tesseractRecognize(base64, 'vie+eng');
+                    if (vieResult && vieResult.trim()) {
+                        return vieResult.trim();
+                    }
+                } catch (e) {
+                    console.warn('Tesseract Vietnamese fallback failed:', e);
+                }
+            }
             if (lang === Language.auto && (await detect(result)) === Language.zh_cn) {
                 result = result.replaceAll(' ', '');
             } else {
