@@ -9,16 +9,17 @@ function looksLikeGarbledVietnameseOcr(text) {
     const trimmed = text.trim();
     if (trimmed.length < 6) return false;
 
-    const hasLowercaseEmbeddedQ = /[a-zà-ỹ]Q[a-z]/.test(trimmed);
-    const hasUmlaut = /[äöüÄÖÜ]/.test(trimmed);
+    const hasLowercaseEmbeddedQO = /[a-zà-ỹ][QO][a-zà-ỹ]/.test(trimmed);
+    const hasSixInWord = /[a-zà-ỹ]6(?=[a-zà-ỹ]|\b)/.test(trimmed);
+    const hasNonViLatin = /[äöüÄÖÜåÅøØæÆœŒðÐþÞ]/.test(trimmed);
     const hasViOrAccent = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i.test(trimmed);
 
-    if (hasLowercaseEmbeddedQ) return true;
-    if (hasUmlaut && hasViOrAccent) return true;
+    if (hasLowercaseEmbeddedQO || hasSixInWord) return true;
+    if (hasNonViLatin && hasViOrAccent) return true;
 
     const latinChars = (trimmed.match(/[A-Za-z]/g) || []).length;
     const cjkChars = (trimmed.match(/[\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/g) || []).length;
-    if (hasUmlaut && latinChars >= 12 && cjkChars >= 1 && cjkChars / (latinChars + cjkChars) < 0.2) {
+    if (hasNonViLatin && latinChars >= 12 && cjkChars >= 1 && cjkChars / (latinChars + cjkChars) < 0.2) {
         return true;
     }
 
@@ -116,7 +117,7 @@ export async function recognize(base64, lang) {
         case 'Darwin':
             result = await invoke('system_ocr', { lang: macOSLangMap[lang] });
             return result.trim();
-        case 'Windows_NT':
+        case 'Windows_NT': {
             try {
                 result = await invoke('system_ocr', { lang: windowsLangMap[lang] });
             } catch (e) {
@@ -125,7 +126,13 @@ export async function recognize(base64, lang) {
                 }
                 throw e;
             }
-            if (lang === Language.auto && base64 && (!result || !result.trim() || looksLikeGarbledVietnameseOcr(result))) {
+            const trimmedResult = (result || '').trim();
+            const detectedLang = lang === Language.auto && trimmedResult ? await detect(trimmedResult) : '';
+            if (
+                lang === Language.auto &&
+                base64 &&
+                (!trimmedResult || looksLikeGarbledVietnameseOcr(trimmedResult) || detectedLang === Language.vi)
+            ) {
                 try {
                     const fallbackResult = await tesseractRecognize(base64, 'vie+eng');
                     if (fallbackResult && fallbackResult.trim()) {
@@ -135,14 +142,15 @@ export async function recognize(base64, lang) {
                     console.warn('Tesseract fallback failed:', e);
                 }
             }
-            if (lang === Language.auto && (await detect(result)) === Language.zh_cn) {
-                result = result.replaceAll(' ', '');
+            if (lang === Language.auto && detectedLang === Language.zh_cn) {
+                result = trimmedResult.replaceAll(' ', '');
+            } else if (lang === Language.zh_cn || lang === Language.zh_tw || lang === Language.ja) {
+                result = trimmedResult.replaceAll(' ', '');
             } else {
-                if (lang === Language.zh_cn || lang === Language.zh_tw || lang === Language.ja) {
-                    result = result.replaceAll(' ', '');
-                }
+                result = trimmedResult;
             }
-            return result.trim();
+            return result;
+        }
     }
 }
 
