@@ -27,7 +27,23 @@ export const detectLanguageAtom = atom('');
 
 const CJK_RE = /[\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
 const CJK_COMPAT_RE = /[\u2e80-\u2eff\u2f00-\u2fdf\uf900-\ufaff]/g;
-const normalizeCjkCompat = (text) => (text ? text.replace(CJK_COMPAT_RE, (ch) => ch.normalize('NFKC')) : text);
+const CJK_RADICAL_MAP = {
+    '\u2e9c': '日', '\u2e9d': '月', '\u2e9e': '歹', '\u2ea0': '民',
+    '\u2ea7': '牛', '\u2ea9': '王', '\u2eab': '目', '\u2eb0': '纟',
+    '\u2eb6': '羊', '\u2eb9': '老', '\u2ebc': '肉', '\u2ec1': '虎',
+    '\u2ec4': '西', '\u2ec5': '见', '\u2ec6': '角', '\u2ec8': '讠',
+    '\u2ec9': '贝', '\u2eca': '足', '\u2ecb': '车', '\u2ed0': '钅',
+    '\u2ed1': '长', '\u2ed3': '长', '\u2ed4': '门', '\u2ed7': '雨',
+    '\u2ed8': '青', '\u2ed9': '韦', '\u2eda': '页', '\u2edb': '风',
+    '\u2edc': '飞', '\u2edd': '食', '\u2ee0': '饣', '\u2ee1': '首',
+    '\u2ee2': '马', '\u2ee3': '骨', '\u2ee4': '鬼', '\u2ee5': '鱼',
+    '\u2ee6': '鸟', '\u2ee7': '卤', '\u2ee8': '麦', '\u2ee9': '黄',
+    '\u2eea': '黾', '\u2eeb': '齐', '\u2eec': '齐', '\u2eed': '齿',
+    '\u2eee': '齿', '\u2eef': '龙', '\u2ef0': '龙', '\u2ef1': '龟',
+    '\u2ef2': '龟', '\u2ef3': '龟',
+};
+const normalizeCjkCompat = (text) =>
+    text ? text.replace(CJK_COMPAT_RE, (ch) => CJK_RADICAL_MAP[ch] || ch.normalize('NFKC')) : text;
 
 let unlisten = null;
 let timer = null;
