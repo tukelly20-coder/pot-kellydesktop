@@ -45,6 +45,7 @@ export default function SourceArea(props) {
     const [ttsServiceList] = useConfig('tts_service_list', ['google_tts', 'lingva_tts']);
     const [autoSpeak, setAutoSpeak, getAutoSpeak] = useConfig('translate_auto_speak', false);
     const [autoSpeakTwice, setAutoSpeakTwice, getAutoSpeakTwice] = useConfig('translate_auto_speak_twice', false);
+    const [ttsSpeed, setTtsSpeed, getTtsSpeed] = useConfig('tts_playback_rate', 1.25);
     const [hideWindow] = useConfig('translate_hide_window', false);
     const [hideSource] = useConfig('hide_source', false);
     const [ttsPluginInfo, setTtsPluginInfo] = useState();
@@ -138,6 +139,7 @@ export default function SourceArea(props) {
                       return firstData;
                   })
                 : Promise.resolve(firstData);
+        const speed = getTtsSpeed() ?? ttsSpeed ?? 1.25;
         const onFirstEnded = speakTwice
             ? () => {
                   if (speakSeqRef.current !== currentSeq) return;
@@ -146,11 +148,11 @@ export default function SourceArea(props) {
                       if (speakSeqRef.current !== currentSeq) return;
                       const secondData = await secondDataPromise;
                       if (speakSeqRef.current !== currentSeq) return;
-                      speak(secondData, true);
+                      speak(secondData, true, null, speed);
                   }, 500);
               }
             : null;
-        speak(firstData, forcePlay, onFirstEnded);
+        speak(firstData, forcePlay, onFirstEnded, speed);
     };
 
     const maybeAutoSpeak = async (text, detectedLang = '') => {
@@ -582,6 +584,22 @@ export default function SourceArea(props) {
                                     }}
                                 >
                                     <span className='text-[11px] font-bold leading-none'>2×</span>
+                                </Button>
+                            </Tooltip>
+                            <Tooltip content={`Tốc độ đọc: ${ttsSpeed ?? 1.25}× (bấm để đổi)`}>
+                                <Button
+                                    variant='light'
+                                    size='sm'
+                                    className='min-w-[34px] px-1'
+                                    onPress={() => {
+                                        const steps = [1, 1.25, 1.5, 1.75, 2];
+                                        const current = Number(ttsSpeed ?? 1.25);
+                                        const idx = steps.indexOf(current);
+                                        const next = steps[(idx + 1) % steps.length];
+                                        setTtsSpeed(next);
+                                    }}
+                                >
+                                    <span className='text-[10px] font-bold leading-none'>{ttsSpeed ?? 1.25}×</span>
                                 </Button>
                             </Tooltip>
                             <Tooltip content={t('translate.copy')}>

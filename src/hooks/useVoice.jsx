@@ -22,7 +22,8 @@ export const useVoice = () => {
     }, []);
 
     const playOrStop = useCallback(
-        (data, forcePlay = false, onEnded = null) => {
+        (data, forcePlay = false, onEnded = null, playbackRate = 1) => {
+            const safeRate = Math.min(3, Math.max(0.5, Number(playbackRate) || 1));
             const isSpeaking =
                 typeof window !== 'undefined' &&
                 'speechSynthesis' in window &&
@@ -53,7 +54,7 @@ export const useVoice = () => {
             if (typeof data === 'object' && data.type === 'speechSynthesis') {
                 if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
                     const utter = new SpeechSynthesisUtterance(data.text);
-                    if (data.rate) utter.rate = data.rate;
+                    utter.rate = data.rate ? data.rate * safeRate : safeRate;
                     if (data.pitch) utter.pitch = data.pitch;
                     const voices = window.speechSynthesis.getVoices();
                     const chosenVoice = data.voiceName ? voices.find((v) => v.name === data.voiceName) : null;
@@ -76,6 +77,8 @@ export const useVoice = () => {
             }
 
             const audio = new Audio();
+            audio.preservesPitch = true;
+            audio.playbackRate = safeRate;
             if (Array.isArray(data)) {
                 const blob = new Blob([new Uint8Array(data)], { type: 'audio/mpeg' });
                 objectUrlRef.current = URL.createObjectURL(blob);
