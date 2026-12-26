@@ -10,10 +10,49 @@ function compactCjkSpaces(text) {
     return text.replace(CJK_SPACE_RE, '$1').replace(NUM_CJK_SPACE_RE, '$1').trim();
 }
 
+function upscaleForOcr(base64) {
+    const src = 'data:image/png;base64,' + base64;
+    if (typeof Image === 'undefined' || typeof document === 'undefined') {
+        return Promise.resolve(src);
+    }
+    return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+            try {
+                const maxDim = Math.max(img.width, img.height);
+                const scale = maxDim < 1200 ? 2.5 : maxDim < 2200 ? 2 : 1;
+                if (scale <= 1) {
+                    resolve(src);
+                    return;
+                }
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
+                const ctx = canvas.getContext('2d');
+                if (!ctx) {
+                    resolve(src);
+                    return;
+                }
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                resolve(canvas.toDataURL('image/png'));
+            } catch {
+                resolve(src);
+            }
+        };
+        img.onerror = () => resolve(src);
+        img.src = src;
+    });
+}
+
 export async function recognize(base64, language) {
+    const imageSrc = await upscaleForOcr(base64);
     const {
         data: { text },
-    } = await Tesseract.recognize('data:image/png;base64,' + base64, language, {
+    } = await Tesseract.recognize(imageSrc, language, {
         workerPath: '/worker.min.js',
         corePath: '/tesseract-core-simd-lstm.wasm.js',
         langPath: 'https://tessdata.projectnaptha.com/4.0.0',
