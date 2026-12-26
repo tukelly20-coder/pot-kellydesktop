@@ -78,7 +78,7 @@ export const useVoice = () => {
 
             const audio = new Audio();
             audio.preservesPitch = true;
-            audio.playbackRate = safeRate;
+            audio.defaultPlaybackRate = safeRate;
             if (Array.isArray(data)) {
                 const blob = new Blob([new Uint8Array(data)], { type: 'audio/mpeg' });
                 objectUrlRef.current = URL.createObjectURL(blob);
@@ -95,16 +95,27 @@ export const useVoice = () => {
                 return;
             }
 
+            const applyRate = () => {
+                audio.preservesPitch = true;
+                audio.defaultPlaybackRate = safeRate;
+                audio.playbackRate = safeRate;
+            };
+            applyRate();
+            audio.addEventListener('loadedmetadata', applyRate);
+            audio.addEventListener('play', applyRate);
             audio.addEventListener('ended', handleEnded);
             audio.addEventListener('error', (e) => {
                 console.error('Audio playback error:', e);
                 stopCurrent();
             });
             audioRef.current = audio;
-            audio.play().catch((e) => {
-                console.error('Audio play failed:', e);
-                stopCurrent();
-            });
+            audio
+                .play()
+                .then(applyRate)
+                .catch((e) => {
+                    console.error('Audio play failed:', e);
+                    stopCurrent();
+                });
         },
         [stopCurrent]
     );
