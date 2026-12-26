@@ -93,6 +93,54 @@ async function fetchGoogleTtsChunk(baseUrl, lang, chunk) {
     throw new Error('Google TTS returned empty audio');
 }
 
+const CJK_CHAR_RE = /[\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+const CJK_RUN_RE = /([\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff][\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\s，。！？；：、（）【】《》]*[\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]|[\u2e80-\u2eff\u2f00-\u2fdf\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff])/g;
+const VI_DIACRITIC_RE = /[ăâđêôơưàáảãạằắẳẵặầấẩẫậèéẻẽẹềếểễệìíỉĩịòóỏõọồốổỗộờớởỡợùúủũụừứửữựỳýỷỹỵ]/i;
+const SPEAKABLE_RE = /[\p{L}\p{N}]/u;
+const CJK_LANGS = new Set(['zh-CN', 'zh-TW', 'ja']);
+
+function splitByLanguageSegments(text, defaultLang) {
+    if (!CJK_CHAR_RE.test(text) || !/[A-Za-zÀ-ỹ]/i.test(text)) {
+        return [{ text, lang: defaultLang }];
+    }
+
+    const cjkLang = CJK_LANGS.has(defaultLang) ? defaultLang : 'zh-CN';
+    const nonCjkText = text.replace(CJK_RUN_RE, ' ');
+    const latinLang = VI_DIACRITIC_RE.test(nonCjkText)
+        ? 'vi'
+        : CJK_LANGS.has(defaultLang)
+          ? 'en'
+          : defaultLang;
+
+    const segments = [];
+    let lastIndex = 0;
+    CJK_RUN_RE.lastIndex = 0;
+    let match;
+
+    while ((match = CJK_RUN_RE.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+            const before = text.slice(lastIndex, match.index).replace(/[“”"'‘’`]+/g, ' ').trim();
+            if (SPEAKABLE_RE.test(before)) {
+                segments.push({ text: before, lang: latinLang });
+            }
+        }
+        const cjkPart = match[0].trim();
+        if (SPEAKABLE_RE.test(cjkPart)) {
+            segments.push({ text: cjkPart, lang: cjkLang });
+        }
+        lastIndex = match.index + match[0].length;
+    }
+
+    if (lastIndex < text.length) {
+        const after = text.slice(lastIndex).replace(/[“”"'‘’`]+/g, ' ').trim();
+        if (SPEAKABLE_RE.test(after)) {
+            segments.push({ text: after, lang: latinLang });
+        }
+    }
+
+    return segments.length > 0 ? segments : [{ text, lang: defaultLang }];
+}
+
 export async function tts(text, lang, options = {}) {
     const { config = {} } = options;
     const trimmed = (text || '').trim();
@@ -107,10 +155,13 @@ export async function tts(text, lang, options = {}) {
             : `https://${customUrl}`
         : 'https://translate.googleapis.com';
 
-    const chunks = splitTextIntoChunks(trimmed, MAX_TTS_CHUNK_LEN);
+    const segments = splitByLanguageSegments(trimmed, lang);
     const audioParts = [];
-    for (const chunk of chunks) {
-        audioParts.push(await fetchGoogleTtsChunk(baseUrl, lang, chunk));
+    for (const seg of segments) {
+        const chunks = splitTextIntoChunks(seg.text, MAX_TTS_CHUNK_LEN);
+        for (const chunk of chunks) {
+            audioParts.push(await fetchGoogleTtsChunk(baseUrl, seg.lang, chunk));
+        }
     }
 
     return audioParts.length === 1 ? audioParts[0] : concatUint8Arrays(audioParts);
