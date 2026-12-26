@@ -125,14 +125,14 @@ export async function recognize(base64, lang) {
                 }
                 throw e;
             }
-            if (lang === Language.auto && base64 && looksLikeGarbledVietnameseOcr(result)) {
+            if (lang === Language.auto && base64 && (!result || !result.trim() || looksLikeGarbledVietnameseOcr(result))) {
                 try {
-                    const vieResult = await tesseractRecognize(base64, 'vie+eng');
-                    if (vieResult && vieResult.trim()) {
-                        return vieResult.trim();
+                    const fallbackResult = await tesseractRecognize(base64, 'vie+eng');
+                    if (fallbackResult && fallbackResult.trim()) {
+                        return fallbackResult.trim();
                     }
                 } catch (e) {
-                    console.warn('Tesseract Vietnamese fallback failed:', e);
+                    console.warn('Tesseract fallback failed:', e);
                 }
             }
             if (lang === Language.auto && (await detect(result)) === Language.zh_cn) {
