@@ -14,9 +14,13 @@ export async function translate(text, from, to, options = {}) {
     if (requestPath.endsWith('/')) {
         requestPath = requestPath.slice(0, -1);
     }
-    requestPath = stream
-        ? `${requestPath}:streamGenerateContent?key=${apiKey}`
-        : `${requestPath}:generateContent?key=${apiKey}`;
+    if (stream) {
+        const separator = requestPath.includes('?') ? '&' : '?';
+        requestPath = `${requestPath}:streamGenerateContent${separator}alt=sse&key=${apiKey}`;
+    } else {
+        const separator = requestPath.includes('?') ? '&' : '?';
+        requestPath = `${requestPath}:generateContent${separator}key=${apiKey}`;
+    }
 
     promptList = promptList.map((item) => {
         return {
@@ -58,6 +62,30 @@ export async function translate(text, from, to, options = {}) {
         ],
     };
 
+    const parseSseData = (rawLine) => {
+        const trimmed = rawLine.trim();
+        if (!trimmed.startsWith('data:')) {
+            return '';
+        }
+        const payload = trimmed.slice(5).trim();
+        if (!payload || payload === '[DONE]') {
+            return '';
+        }
+        try {
+            const parsed = JSON.parse(payload);
+            const parts = parsed?.candidates?.[0]?.content?.parts;
+            if (!Array.isArray(parts)) {
+                return '';
+            }
+            return parts
+                .filter((part) => part && typeof part.text === 'string' && !part.thought)
+                .map((part) => part.text)
+                .join('');
+        } catch {
+            return '';
+        }
+    };
+
     if (stream) {
         const res = await window.fetch(requestPath, {
             method: 'POST',
@@ -65,40 +93,51 @@ export async function translate(text, from, to, options = {}) {
             body: JSON.stringify(body),
         });
         if (res.ok) {
+            if (!res.body) {
+                throw 'Http Stream Error: Empty response body';
+            }
             let target = '';
             const reader = res.body.getReader();
+            const decoder = new TextDecoder();
             try {
-                let temp = '';
+                let buffer = '';
                 while (true) {
                     const { done, value } = await reader.read();
                     if (done) {
-                        setResult(target.trim());
-                        return target.trim();
-                    }
-                    const str = temp + new TextDecoder().decode(value).replaceAll(/\s+/g, ' ');
-                    const matchs = str.match(/{ \"text\": \".*\" } ],/);
-                    if (matchs) {
-                        for (let match of matchs) {
-                            let result = JSON.parse(match.slice(0, -2));
-                            if (result.text) {
-                                target += result.text;
-                                if (setResult) {
-                                    setResult(target + '_');
-                                } else {
-                                    return '[STREAM]';
-                                }
+                        buffer += decoder.decode();
+                        if (buffer.trim()) {
+                            const chunk = parseSseData(buffer);
+                            if (chunk) {
+                                target += chunk;
                             }
                         }
-                        temp = '';
-                    } else {
-                        temp += str;
+                        const finalText = target.trim();
+                        if (setResult) {
+                            setResult(finalText);
+                        }
+                        return finalText;
+                    }
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split(/\r?\n/);
+                    buffer = lines.pop() ?? '';
+                    for (const line of lines) {
+                        const chunk = parseSseData(line);
+                        if (chunk) {
+                            target += chunk;
+                            if (setResult) {
+                                setResult(target + '_');
+                            } else {
+                                return '[STREAM]';
+                            }
+                        }
                     }
                 }
             } finally {
                 reader.releaseLock();
             }
         } else {
-            throw `Http Request Error\nHttp Status: ${res.status}\n${JSON.stringify(res.data)}`;
+            const errText = await res.text().catch(() => '');
+            throw `Http Request Error\nHttp Status: ${res.status}\n${errText}`;
         }
     } else {
         let res = await fetch(requestPath, {
